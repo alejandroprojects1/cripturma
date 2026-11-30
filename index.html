@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CriptoTurma</title>
+  <meta name="description" content="Plataforma pedagógica de criptografia: desafios, ranking e progresso coletivo da turma.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔐</text></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="logo" href="#painel" data-view="painel">
+      <span class="formas"><i class="f1">✚</i><i class="f2">▬</i><i class="f3">✖</i><i class="f4">✚</i></span>
+      <span>Cripto<b>Turma</b></span>
+    </a>
+    <nav class="tabs" aria-label="Seções">
+      <button data-view="painel"><span>🏠</span>Painel</button>
+      <button data-view="aprender"><span>📚</span>Aprender</button>
+      <button data-view="desafios"><span>🎯</span>Desafios</button>
+      <button data-view="ranking"><span>🏆</span>Ranking</button>
+      <button data-view="turma"><span>🧱</span>Turma</button>
+    </nav>
+    <div class="user-area" id="userArea"></div>
+  </header>
+
+  <div id="modoDemo" class="faixa-demo" hidden>🧪 Modo demonstração — dados fictícios. Use o código <b>DEMO01</b>.</div>
+
+  <main class="board" id="app"></main>
+
+  <dialog id="dlgLogin" class="dlg">
+    <button class="fechar" data-fechar aria-label="Fechar">✕</button>
+    <div class="login-arte">🗝️</div>
+    <h2>Código secreto</h2>
+    <p>Digite o código que o(a) professor(a) te entregou.</p>
+    <form id="formLogin" data-login>
+      <input name="codigo" placeholder="Ex.: K7P2XQ" autocomplete="off" maxlength="12" aria-label="Código secreto">
+      <div id="loginErro" class="feedback erro" hidden></div>
+      <button class="btn verde largo">Entrar</button>
+    </form>
+  </dialog>
+
+  <dialog id="dlgDesafio" class="dlg">
+    <button class="fechar" data-fechar aria-label="Fechar">✕</button>
+    <div id="dlgDesafioCorpo"></div>
+  </dialog>
+
+  <div id="toast" class="toast" role="status"></div>
+
+  <script src="js/config.js"></script>
+  <script src="js/content.js"></script>
+  <script src="js/demo.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
