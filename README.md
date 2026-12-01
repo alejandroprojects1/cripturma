@@ -1,6 +1,6 @@
-# 🔐 CriptoTurma
+# CriptoMundo
 
-Plataforma pedagógica para o 7º ano sobre **criptografia de dados**. Nesta etapa o site contém apenas os **desafios**; ranking, termômetro de convivência e conteúdos voltarão nas próximas versões.
+Plataforma pedagógica para o 7º ano sobre **criptografia de dados**. Os desafios ficam organizados em **mundos**, cada um com sua cor (por enquanto: Mundo dos Conceitos e Mundo de César); ranking, termômetro de convivência e conteúdos voltarão nas próximas versões.
 
 - **Site:** HTML/CSS/JS puro, hospedado no **GitHub Pages** (não precisa de build).
 - **Banco de dados:** uma **planilha Google privada** + **Google Apps Script** (funciona como uma pequena API gratuita).
@@ -22,7 +22,7 @@ As respostas são conferidas **no servidor**, então não aparecem no código do
 ## Passo a passo
 
 ### 1. Planilha + Apps Script
-1. Crie uma planilha nova no Google Sheets (ex.: "CriptoTurma – 7º ano").
+1. Crie uma planilha nova no Google Sheets (ex.: "CriptoMundo – 7º ano").
 2. Menu **Extensões → Apps Script**. Apague o conteúdo e cole o arquivo [`apps-script/Code.gs`](apps-script/Code.gs). Salve.
 3. No editor, selecione a função **`configurarPlanilha`** e clique em **Executar** (autorize o acesso quando pedir). Ela cria as abas:
    - **Alunos** — `codigo | nome | apelido | avatar`
@@ -30,7 +30,7 @@ As respostas são conferidas **no servidor**, então não aparecem no código do
    - **Respostas** — preenchida sozinha a cada tentativa dos alunos
    - **Convivencia** — `data | aula | nota | blocos | comentario`
 4. Preencha a aba **Alunos** com `nome` (privado) e `apelido` (o nome exibido — ex.: "Ana L.").
-   Depois use o menu **🔐 CriptoTurma → Gerar códigos para novos alunos**. Entregue cada código individualmente.
+   Depois use o menu **CriptoMundo → Gerar códigos para novos alunos**. Entregue cada código individualmente.
 
 ### 2. Publicar a API
 1. No Apps Script: **Implantar → Nova implantação → Tipo: App da Web**.
@@ -65,17 +65,19 @@ Quer outro valor numa aula específica? Preencha a coluna `blocos` (ex.: `-1`) e
 
 **Progresso coletivo:** cada desafio resolvido por qualquer aluno = 1 bloco verde. Blocos perdidos por convivência saem primeiro dos roxos e depois dos verdes, e aparecem como ✕ vermelhos. A meta (`META_BLOCOS`) fica em `js/config.js`.
 
-**O site atualiza** os dados a cada minuto (com cache de 30 s no servidor). Para forçar: menu **🔐 CriptoTurma → Atualizar site agora**.
+**O site atualiza** os dados a cada minuto (com cache de 30 s no servidor). Para forçar: menu **CriptoMundo → Atualizar site agora**.
 
-## Desafios (versão atual)
-| # | Desafio | Como funciona | Pontos |
+## Mundos e desafios (versão atual)
+Os mundos ficam em `MUNDOS` no arquivo `js/content.js` (nome, descrição, ícone e cor). Cada desafio indica a qual mundo pertence pelo campo `mundo`.
+
+| Mundo | Desafio | Como funciona | Pontos |
 |---|---|---|---|
-| 01 | **Deslizando** | 12 afirmações de verdadeiro ou falso. O aluno desliza a carta (ou usa ← →). As respostas são corrigidas no servidor e, ao final, aparecem a correção e as explicações. **Só a primeira tentativa vale.** | 2 por acerto (até 24) |
-| 02 | **Cifra de César** | 4 etapas que se desbloqueiam em sequência (decifrar, cifrar, chave desconhecida, frase inteira), com um disco de cifra interativo. | 10 + 10 + 15 + 20 |
+| Conceitos · 01 | **Deslizando** | 12 afirmações de verdadeiro ou falso. O aluno desliza a carta (ou usa ← →). As respostas são corrigidas no servidor e, ao final, aparecem a correção e as explicações. **Só a primeira tentativa vale.** | 2 por acerto (até 24) |
+| César · 01 | **Cifra de César** | 4 etapas que se desbloqueiam em sequência (decifrar, cifrar, chave desconhecida, frase inteira), com um disco de cifra interativo. | 10 + 10 + 15 + 20 |
 
 Na aba **Gabarito**, o Deslizando usa `tipo = vf`: a resposta é a sequência de V/F na ordem das afirmações (`VFVFVFVFVVFV`) e `pontos` vale por acerto.
 
-Se a planilha foi criada com uma versão anterior, cole o novo `Code.gs` e use o menu **CriptoTurma → Atualizar gabarito dos desafios**.
+Se a planilha foi criada com uma versão anterior, cole o novo `Code.gs` e use o menu **CriptoMundo → Atualizar gabarito dos desafios**.
 
 Ícones: [Lucide](https://lucide.dev) (licença ISC), embutidos em `js/icons.js`.
 

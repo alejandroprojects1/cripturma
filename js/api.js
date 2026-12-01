@@ -34,8 +34,8 @@
 
   // ---------- MODO DEMONSTRAÇÃO ----------
   const demo = {
-    ler() { try { return JSON.parse(localStorage.getItem('cripto_demo_v2') || '{}'); } catch (_) { return {}; } },
-    salvar(x) { try { localStorage.setItem('cripto_demo_v2', JSON.stringify(x)); } catch (_) {} },
+    ler() { try { return JSON.parse(localStorage.getItem('criptomundo_demo') || '{}'); } catch (_) { return {}; } },
+    salvar(x) { try { localStorage.setItem('criptomundo_demo', JSON.stringify(x)); } catch (_) {} },
     estado(c) {
       const t = this.ler();
       return t[c] || { resolvidos: [], resultados: {}, pontos: 0 };

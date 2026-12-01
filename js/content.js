@@ -2,9 +2,31 @@
 // As respostas NÃO ficam aqui: ficam na aba "Gabarito" da planilha e são conferidas no servidor.
 // Observação: as explicações do Deslizando só aparecem na tela depois que o aluno envia as respostas.
 
+// MUNDOS — cada mundo tem uma cor e reúne seus desafios (pelo campo "mundo" de cada desafio).
+// Cores disponíveis: green, yellow, coral, blue, purple.
+window.MUNDOS = [
+  {
+    id: 'conceitos',
+    numero: '01',
+    nome: 'Mundo dos Conceitos',
+    descricao: 'O ponto de partida: o que é criptografia, chave, texto claro e texto cifrado.',
+    icone: 'lightbulb',
+    cor: 'green',
+  },
+  {
+    id: 'cesar',
+    numero: '02',
+    nome: 'Mundo de César',
+    descricao: 'A cifra do imperador romano: deslocar letras, girar o disco e quebrar mensagens.',
+    icone: 'landmark',
+    cor: 'yellow',
+  },
+];
+
 window.DESAFIOS = [
   {
     id: 'deslizando',
+    mundo: 'conceitos',
     tipo: 'vf',
     numero: '01',
     titulo: 'Deslizando',
@@ -42,8 +64,9 @@ window.DESAFIOS = [
   },
   {
     id: 'cesar',
+    mundo: 'cesar',
     tipo: 'etapas',
-    numero: '02',
+    numero: '01',
     titulo: 'Cifra de César',
     subtitulo: 'Deslocamento de letras',
     descricao: 'Use o disco de cifra para avançar por quatro etapas: decifrar, cifrar, descobrir uma chave escondida e quebrar uma frase inteira.',

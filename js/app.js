@@ -19,6 +19,9 @@
   };
 
   const desafio = id => DESAFIOS.find(d => d.id === id);
+  const mundo = id => MUNDOS.find(m => m.id === id);
+  const desafiosDo = m => DESAFIOS.filter(d => d.mundo === m.id);
+  const corDe = d => (mundo(d.mundo) || d).cor;
   const resolvidos = () => new Set(state.me ? state.me.resolvidos : []);
 
   // ================= DADOS =================
@@ -36,14 +39,16 @@
     const h = location.hash.replace(/^#\/?/, '');
     const [a, b] = h.split('/');
     if (a === 'desafio' && desafio(b)) return { pagina: 'desafio', id: b };
-    return { pagina: 'lista' };
+    if (a === 'mundo' && mundo(b)) return { pagina: 'mundo', mundo: b };
+    return { pagina: 'mundos' };
   }
 
   function render() {
     const r = rota();
     renderUser();
     const main = $('#app');
-    if (r.pagina === 'lista') main.innerHTML = viewLista();
+    if (r.pagina === 'mundos') main.innerHTML = viewMundos();
+    else if (r.pagina === 'mundo') main.innerHTML = viewMundo(mundo(r.mundo));
     else if (r.id === 'deslizando') main.innerHTML = viewDeslizando();
     else if (r.id === 'cesar') { main.innerHTML = viewCesar(); ligarCesar(); }
     if (r.id === 'deslizando' && state.ds && state.ds.fase === 'jogo') ligarDeck();
@@ -78,6 +83,16 @@
       feito: n === d.etapas.length };
   }
 
+  function pontosDesafio(d) {
+    if (!state.me) return 0;
+    if (d.tipo === 'vf') { const r = state.me.resultados && state.me.resultados[d.id]; return r ? r.pontos : 0; }
+    const feitos = resolvidos();
+    return d.etapas.filter(e => feitos.has(e.id)).reduce((s, e) => s + e.pontos, 0);
+  }
+  function maxPontos(d) {
+    return d.tipo === 'vf' ? d.afirmacoes.length * d.pontosPorAcerto : d.etapas.reduce((s, e) => s + e.pontos, 0);
+  }
+
   function metaDesafio(d) {
     if (d.tipo === 'vf') return [
       [icon('list-checks'), `${d.afirmacoes.length} afirmações`],
@@ -89,16 +104,8 @@
     ];
   }
 
-  function viewLista() {
-    return `
-    <section class="page">
-      <header class="page-head">
-        <p class="eyebrow">${esc(CONFIG.TEMA)} · ${esc(CONFIG.NOME_TURMA)}</p>
-        <h1>Desafios</h1>
-        <p class="lead">Resolva os desafios para registrar seu progresso. Cada desafio tem regras próprias — leia com atenção antes de começar.</p>
-      </header>
-
-      ${state.me ? '' : `
+  function blocoEntrar() {
+    return state.me ? '' : `
       <div class="signin">
         <div class="signin-ic">${icon('lock-keyhole')}</div>
         <div class="signin-txt">
@@ -109,13 +116,78 @@
           <input name="codigo" placeholder="Código" autocomplete="off" maxlength="12" aria-label="Código">
           <button class="btn btn-dark">Entrar</button>
         </form>
-      </div>`}
+      </div>`;
+  }
 
+  function resumoMundo(m) {
+    const ds = desafiosDo(m);
+    const feitos = ds.filter(d => statusDesafio(d).feito).length;
+    const pts = ds.reduce((s, d) => s + pontosDesafio(d), 0);
+    const max = ds.reduce((s, d) => s + maxPontos(d), 0);
+    return { total: ds.length, feitos, pts, max, pct: max ? Math.round(pts / max * 100) : 0 };
+  }
+
+  // ================= MUNDOS (início) =================
+  function viewMundos() {
+    return `
+    <section class="page">
+      <header class="page-head">
+        <p class="eyebrow">${esc(CONFIG.TEMA)} · ${esc(CONFIG.NOME_TURMA)}</p>
+        <h1>Escolha um mundo</h1>
+        <p class="lead">Cada mundo explora uma parte da criptografia. Complete os desafios de um mundo para dominar o assunto.</p>
+      </header>
+      ${blocoEntrar()}
+      <div class="worlds">
+        ${MUNDOS.map(m => {
+          const r = resumoMundo(m);
+          return `
+          <a class="world ${m.cor}" href="#mundo/${m.id}">
+            <span class="world-deco">${icon(m.icone)}</span>
+            <div class="world-top">
+              <span class="world-ic">${icon(m.icone)}</span>
+              <span class="world-tag">Mundo ${m.numero}</span>
+            </div>
+            <h2>${esc(m.nome)}</h2>
+            <p class="world-desc">${esc(m.descricao)}</p>
+            <div class="world-foot">
+              <div class="world-prog">
+                <span>${r.feitos} de ${r.total} ${r.total === 1 ? 'desafio' : 'desafios'}${state.me ? ` · ${r.pts} pts` : ''}</span>
+                <span class="meter"><span style="width:${r.pct}%"></span></span>
+              </div>
+              <span class="world-cta">Entrar${icon('arrow-right')}</span>
+            </div>
+          </a>`;
+        }).join('')}
+      </div>
+    </section>`;
+  }
+
+  // ================= UM MUNDO =================
+  function viewMundo(m) {
+    const r = resumoMundo(m);
+    return `
+    <section class="page">
+      <a class="back" href="#mundos">${icon('arrow-left')}Mundos</a>
+      <header class="world-hero ${m.cor}">
+        <span class="world-deco">${icon(m.icone)}</span>
+        <span class="world-ic">${icon(m.icone)}</span>
+        <div class="wh-txt">
+          <span class="world-tag">Mundo ${m.numero}</span>
+          <h1>${esc(m.nome)}</h1>
+          <p>${esc(m.descricao)}</p>
+        </div>
+        <div class="wh-stats">
+          <div><b>${r.feitos}/${r.total}</b><span>desafios</span></div>
+          <div><b>${state.me ? r.pts : '—'}</b><span>de ${r.max} pts</span></div>
+        </div>
+      </header>
+      ${blocoEntrar()}
+      <h2 class="section-t">Desafios deste mundo</h2>
       <div class="ch-list">
-        ${DESAFIOS.map(d => {
+        ${desafiosDo(m).map(d => {
           const s = statusDesafio(d);
           return `
-          <a class="ch-card ${d.cor}" href="#desafio/${d.id}">
+          <a class="ch-card ${m.cor}" href="#desafio/${d.id}">
             <div class="ch-top">
               <span class="ch-icon">${icon(d.icone)}</span>
               <span class="ch-num">${d.numero}</span>
@@ -139,11 +211,11 @@
 
   function cabecalhoDesafio(d, extra) {
     return `
-    <a class="back" href="#desafios">${icon('arrow-left')}Desafios</a>
-    <header class="ch-head ${d.cor}">
+    <a class="back" href="#mundo/${d.mundo}">${icon('arrow-left')}${esc(mundo(d.mundo).nome)}</a>
+    <header class="ch-head ${corDe(d)}">
       <span class="ch-icon lg">${icon(d.icone)}</span>
       <div>
-        <p class="eyebrow">Desafio ${d.numero} · ${esc(d.subtitulo)}</p>
+        <p class="eyebrow">${esc(mundo(d.mundo).nome)} · Desafio ${d.numero}</p>
         <h1>${esc(d.titulo)}</h1>
       </div>
       ${extra || ''}
@@ -234,7 +306,7 @@
           </li>`;
         }).join('')}
       </ol>
-      <div class="next"><a class="btn btn-dark btn-lg" href="#desafio/cesar">Próximo desafio: Cifra de César${icon('arrow-right')}</a></div>
+      <div class="next"><a class="btn btn-dark btn-lg" href="#mundo/cesar">Próximo: Mundo de César${icon('arrow-right')}</a></div>
     </section>`;
   }
 

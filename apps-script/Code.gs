@@ -1,5 +1,5 @@
 /**
- * CriptoTurma — "servidor" da plataforma (Google Apps Script ligado à planilha).
+ * CriptoMundo — "servidor" da plataforma (Google Apps Script ligado à planilha).
  *
  * A planilha continua PRIVADA. O site só recebe:
  *  - para quem digitar um código válido: o progresso daquele aluno;
@@ -263,7 +263,7 @@ function gerarCodigos() {
 }
 
 function onOpen() {
-  SpreadsheetApp.getUi().createMenu('CriptoTurma')
+  SpreadsheetApp.getUi().createMenu('CriptoMundo')
     .addItem('Configurar planilha (1ª vez)', 'configurarPlanilha')
     .addItem('Gerar códigos para novos alunos', 'gerarCodigos')
     .addItem('Atualizar gabarito dos desafios', 'atualizarGabarito')
