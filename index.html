@@ -3,54 +3,43 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>CriptoTurma</title>
-  <meta name="description" content="Plataforma pedagógica de criptografia: desafios, ranking e progresso coletivo da turma.">
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔐</text></svg>">
+  <title>CriptoTurma · Desafios</title>
+  <meta name="description" content="Desafios de criptografia para o 7º ano.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231B1F2A' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><rect x='3' y='10' width='18' height='12' rx='2'/><path d='M7 10V7a5 5 0 0 1 10 0v3'/></svg>">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
   <header class="topbar">
-    <a class="logo" href="#painel" data-view="painel">
-      <span class="formas"><i class="f1">✚</i><i class="f2">▬</i><i class="f3">✖</i><i class="f4">✚</i></span>
-      <span>Cripto<b>Turma</b></span>
+    <a class="brand" href="#desafios">
+      <span class="brand-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="16" r="1"/><rect x="3" y="10" width="18" height="12" rx="2"/><path d="M7 10V7a5 5 0 0 1 10 0v3"/></svg></span>
+      <span class="brand-name">Cripto<b>Turma</b></span>
     </a>
-    <nav class="tabs" aria-label="Seções">
-      <button data-view="painel"><span>🏠</span>Painel</button>
-      <button data-view="aprender"><span>📚</span>Aprender</button>
-      <button data-view="desafios"><span>🎯</span>Desafios</button>
-      <button data-view="ranking"><span>🏆</span>Ranking</button>
-      <button data-view="turma"><span>🧱</span>Turma</button>
-    </nav>
-    <div class="user-area" id="userArea"></div>
+    <div id="userArea" class="user-area"></div>
   </header>
 
-  <div id="modoDemo" class="faixa-demo" hidden>🧪 Modo demonstração — dados fictícios. Use o código <b>DEMO01</b>.</div>
+  <div id="modoDemo" class="demo-bar" hidden>Modo demonstração — use o código <b>DEMO01</b>. O progresso fica salvo só neste navegador.</div>
 
-  <main class="board" id="app"></main>
+  <main id="app" class="main"></main>
 
   <dialog id="dlgLogin" class="dlg">
-    <button class="fechar" data-fechar aria-label="Fechar">✕</button>
-    <div class="login-arte">🗝️</div>
-    <h2>Código secreto</h2>
-    <p>Digite o código que o(a) professor(a) te entregou.</p>
+    <button class="icon-btn dlg-close" data-fechar aria-label="Fechar"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
+    <span class="dlg-ic"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/></svg></span>
+    <h2>Entrar</h2>
+    <p>Digite o código pessoal que o(a) professor(a) entregou.</p>
     <form id="formLogin" data-login>
-      <input name="codigo" placeholder="Ex.: K7P2XQ" autocomplete="off" maxlength="12" aria-label="Código secreto">
+      <input name="codigo" placeholder="Código" autocomplete="off" maxlength="12" aria-label="Código">
       <div id="loginErro" class="feedback erro" hidden></div>
-      <button class="btn verde largo">Entrar</button>
+      <button class="btn btn-dark btn-block">Entrar</button>
     </form>
-  </dialog>
-
-  <dialog id="dlgDesafio" class="dlg">
-    <button class="fechar" data-fechar aria-label="Fechar">✕</button>
-    <div id="dlgDesafioCorpo"></div>
   </dialog>
 
   <div id="toast" class="toast" role="status"></div>
 
   <script src="js/config.js"></script>
+  <script src="js/icons.js"></script>
   <script src="js/content.js"></script>
   <script src="js/demo.js"></script>
   <script src="js/api.js"></script>

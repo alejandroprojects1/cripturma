@@ -1,7 +1,8 @@
 (function () {
   const $ = (s, r = document) => r.querySelector(s);
-  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const ALFA = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+  const mod = (n, m) => ((n % m) + m) % m;
 
   const store = {
     get(k) { try { return sessionStorage.getItem(k); } catch (_) { return null; } },
@@ -9,467 +10,428 @@
     del(k) { try { sessionStorage.removeItem(k); } catch (_) {} },
   };
 
-  const state = { pub: null, me: null, codigo: store.get('cripto_codigo'), view: 'painel' };
-  const VIEWS = ['painel', 'aprender', 'desafios', 'ranking', 'turma'];
-  const TOTAL_PONTOS = () => DESAFIOS.reduce((s, d) => s + d.pontos, 0);
-
-  const HUMOR = {
-    5: { txt: 'Incrível!', emoji: '🤩', cor: 'var(--green)' },
-    4: { txt: 'Boa',       emoji: '😊', cor: 'var(--lime)' },
-    3: { txt: 'Ok',        emoji: '😐', cor: 'var(--yellow)' },
-    2: { txt: 'Difícil',   emoji: '😕', cor: 'var(--orange)' },
-    1: { txt: 'Precisamos melhorar', emoji: '😣', cor: 'var(--coral)' },
+  const state = {
+    codigo: store.get('cripto_codigo'),
+    me: null,
+    carregando: true,
+    ds: null,                 // estado do Deslizando
+    cs: { sel: null, rot: 0 } // estado da Cifra de César
   };
 
-  // ================= DADOS =================
-  async function carregarPublico() {
-    try {
-      const r = await Api.publico();
-      if (r && r.ok) {
-        state.pub = r;
-        if (r.pontos) DESAFIOS.forEach(d => { if (r.pontos[d.id] != null) d.pontos = r.pontos[d.id]; });
-      }
-    } catch (e) { toast('Não consegui carregar os dados da turma 😢', 'erro'); }
-  }
+  const desafio = id => DESAFIOS.find(d => d.id === id);
+  const resolvidos = () => new Set(state.me ? state.me.resolvidos : []);
 
+  // ================= DADOS =================
   async function carregarAluno() {
     if (!state.codigo) { state.me = null; return; }
     try {
       const r = await Api.aluno(state.codigo);
       if (r && r.ok) state.me = r;
       else { state.me = null; state.codigo = null; store.del('cripto_codigo'); }
-    } catch (e) { toast('Erro ao carregar seu progresso.', 'erro'); }
+    } catch (e) { toast('Não foi possível carregar seu progresso.', 'erro'); }
   }
 
-  function coletivo() {
-    const pub = state.pub || { blocosDesafios: 0, convivencia: [] };
-    const ganhos = pub.convivencia.reduce((s, c) => s + Math.max(0, c.blocos), 0);
-    const perdas = pub.convivencia.reduce((s, c) => s + Math.max(0, -c.blocos), 0);
-    const desafios = pub.blocosDesafios;
-    // As perdas tiram primeiro blocos de convivência e depois blocos de desafios
-    const roxoVisivel = Math.max(0, ganhos - perdas);
-    const sobra = Math.max(0, perdas - ganhos);
-    const verdeVisivel = Math.max(0, desafios - sobra);
-    const total = verdeVisivel + roxoVisivel;
-    const notas = pub.convivencia.map(c => c.nota);
-    const ultima = notas.length ? notas[notas.length - 1] : null;
-    const media = notas.length ? notas.reduce((a, b) => a + b, 0) / notas.length : null;
-    return { desafios, ganhos, perdas, verdeVisivel, roxoVisivel, total, ultima, media,
-      meta: CONFIG.META_BLOCOS, pct: Math.min(100, Math.round(total / CONFIG.META_BLOCOS * 100)) };
+  // ================= ROTEAMENTO =================
+  function rota() {
+    const h = location.hash.replace(/^#\/?/, '');
+    const [a, b] = h.split('/');
+    if (a === 'desafio' && desafio(b)) return { pagina: 'desafio', id: b };
+    return { pagina: 'lista' };
   }
 
-  // ================= COMPONENTES =================
-  function trofeu(pct) {
-    const top = 18, h = 70;
-    const y = top + h * (1 - pct / 100);
-    return `
-    <svg class="trofeu" viewBox="0 0 120 130" aria-hidden="true">
-      <defs><clipPath id="copa"><path d="M26 18 H94 V44 C94 74 78 88 60 88 C42 88 26 74 26 44 Z"/></clipPath></defs>
-      <path d="M28 28 H14 C9 28 7 31 7 36 C7 52 17 62 32 63" fill="none" stroke="#F6D9C2" stroke-width="8" stroke-linecap="round"/>
-      <path d="M92 28 H106 C111 28 113 31 113 36 C113 52 103 62 88 63" fill="none" stroke="#F6D9C2" stroke-width="8" stroke-linecap="round"/>
-      <path d="M26 18 H94 V44 C94 74 78 88 60 88 C42 88 26 74 26 44 Z" fill="#F6D9C2"/>
-      <rect clip-path="url(#copa)" x="0" y="${y}" width="120" height="100" fill="var(--green)" class="liquido"/>
-      <rect x="20" y="12" width="80" height="9" rx="4.5" fill="#EBC4A6"/>
-      <rect x="53" y="86" width="14" height="18" fill="var(--green-d)"/>
-      <path d="M36 104 H84 L90 120 H30 Z" fill="var(--green)"/>
-      <ellipse cx="44" cy="40" rx="5" ry="10" fill="#fff" opacity=".35"/>
-    </svg>`;
-  }
-
-  function bolhas() {
-    const feitos = new Set(state.me ? state.me.resolvidos : []);
-    const tamanhos = [36, 26, 32, 24, 34, 28, 24, 38, 30, 26];
-    return `<div class="bolhas">${DESAFIOS.map((d, i) => `
-      <span class="bolha ${feitos.has(d.id) ? 'on' : ''}" style="--s:${tamanhos[i % tamanhos.length]}px" title="${esc(d.titulo)}">${feitos.has(d.id) ? '✓' : ''}</span>`).join('')}</div>`;
-  }
-
-  function termometro(nota, grande) {
-    const n = nota || 0;
-    const h = HUMOR[n] || { txt: 'Sem aulas ainda', emoji: '🤔', cor: 'var(--muted)' };
-    const alt = 120, fill = alt * (n / 5);
-    return `
-    <div class="termo ${grande ? 'grande' : ''}">
-      <svg viewBox="0 0 60 180" class="termo-svg" aria-hidden="true">
-        <rect x="18" y="8" width="24" height="134" rx="12" fill="#fff" stroke="var(--ink)" stroke-width="4"/>
-        <rect x="24" y="${14 + (alt - fill)}" width="12" height="${fill + 8}" rx="6" fill="${h.cor}" class="mercurio"/>
-        <circle cx="30" cy="150" r="20" fill="${h.cor}" stroke="var(--ink)" stroke-width="4"/>
-        ${[1, 2, 3, 4].map(i => `<line x1="42" x2="50" y1="${14 + alt - alt * i / 5}" y2="${14 + alt - alt * i / 5}" stroke="var(--ink)" stroke-width="3" stroke-linecap="round"/>`).join('')}
-        <circle cx="24" cy="144" r="5" fill="#fff" opacity=".5"/>
-      </svg>
-      <div class="termo-info">
-        <div class="termo-emoji">${h.emoji}</div>
-        <div class="termo-txt">${h.txt}</div>
-        ${n ? `<div class="termo-nota">${n} de 5</div>` : ''}
-      </div>
-    </div>`;
-  }
-
-  function gradeBlocos(c, limite) {
-    const blocos = [];
-    for (let i = 0; i < c.verdeVisivel; i++) blocos.push('verde');
-    for (let i = 0; i < c.roxoVisivel; i++) blocos.push('roxo');
-    for (let i = 0; i < c.perdas; i++) blocos.push('perdido');
-    const vazios = Math.max(0, c.meta - c.total);
-    const mostrar = limite ? blocos.slice(0, limite) : blocos;
-    return `<div class="blocos">${mostrar.map((t, i) => `<span class="bloco ${t}" style="--d:${Math.min(i, 80) * 12}ms"></span>`).join('')}${
-      limite ? '' : Array.from({ length: Math.max(0, vazios - c.perdas) }, () => '<span class="bloco vazio"></span>').join('')}</div>`;
-  }
-
-  function avatar(a, tam) {
-    return `<span class="avatar" style="${tam ? `--a:${tam}px` : ''}">${esc(a || '🙂')}</span>`;
-  }
-
-  // ================= VIEWS =================
-  function viewPainel() {
-    const c = coletivo();
-    const pub = state.pub;
-    const me = state.me;
-    let html = `<div class="titulo-linha">
-      <h1>${me ? `Olá, ${esc(me.aluno.nome)}! ${esc(me.aluno.avatar)}` : 'Painel da Turma'}</h1>
-      <span class="chip">🎓 ${esc(CONFIG.NOME_TURMA)} · ${esc(CONFIG.TEMA)}</span>
-      ${pub ? `<span class="chip avatares">${pub.ranking.slice(0, 5).map(r => `<i>${esc(r.avatar)}</i>`).join('')}${pub.ranking.length > 5 ? `<b>+${pub.ranking.length - 5}</b>` : ''}</span>` : ''}
-    </div>`;
-
-    if (me) {
-      const total = DESAFIOS.length, feitos = me.resolvidos.length;
-      const pctPts = Math.round(me.pontos / TOTAL_PONTOS() * 100);
-      const precisao = me.tentativas ? Math.round(feitos / me.tentativas * 100) : 0;
-      const proximo = DESAFIOS.find(d => !me.resolvidos.includes(d.id));
-      html += `
-      <div class="linha-topo">
-        <div class="card branco duplo">
-          <div class="metade">
-            <div class="rotulo">Meus<br>Pontos</div>
-            <div class="numero">${me.pontos}</div>
-            ${trofeu(pctPts)}
-            <div class="sub">de ${TOTAL_PONTOS()} pontos possíveis<br><b>${pctPts}%</b></div>
-          </div>
-          <div class="metade">
-            <div class="rotulo">Desafios<br>Concluídos</div>
-            <div class="numero">${feitos}<small>/${total}</small></div>
-            ${bolhas()}
-            <div class="sub">cada bolinha verde é um desafio vencido</div>
-          </div>
-        </div>
-        <div class="cards-cor">
-          <div class="card cor green"><span class="selo">🏅</span>
-            <div class="numero">${me.posicao}º</div><div class="mini">lugar no ranking<br>de ${me.totalAlunos} alunos</div></div>
-          <div class="card cor yellow largo"><span class="selo">🎯</span>
-            <div class="numero">${total - feitos}</div><div class="mini">${total - feitos === 1 ? 'desafio restante' : 'desafios restantes'}</div>
-            ${proximo ? `<button class="btn branco" data-abrir="${proximo.id}">Próximo: ${esc(proximo.titulo)} →</button>` : '<div class="mini forte">Você zerou tudo! 🎉</div>'}
-          </div>
-          <div class="card cor coral"><span class="selo">🧠</span>
-            <div class="numero">${precisao}%</div><div class="mini">de acerto<br>${me.tentativas} tentativas</div></div>
-        </div>
-      </div>
-      <p class="privado">🔒 Só você vê esta parte. Seus colegas veem apenas o ranking e o progresso da turma.</p>`;
-    } else {
-      html += `
-      <div class="card login-card">
-        <div class="login-arte">🗝️</div>
-        <div>
-          <h2>Entre com seu código secreto</h2>
-          <p>Seu código mostra o <b>seu progresso individual</b> — só você vê. Não compartilhe com ninguém!</p>
-          <form class="login-inline" data-login>
-            <input name="codigo" placeholder="Ex.: K7P2XQ" autocomplete="off" maxlength="12" aria-label="Código secreto">
-            <button class="btn verde">Entrar</button>
-          </form>
-          ${MODO_DEMO ? '<p class="mini">Modo demonstração: experimente o código <b>DEMO01</b>.</p>' : ''}
-        </div>
-      </div>`;
-    }
-
-    html += `<h2 class="secao">Nossa turma</h2>
-    <div class="linha-turma">
-      <div class="card branco clicavel" data-ir="turma">
-        <div class="card-cab"><h3>🧱 Construção coletiva</h3><span class="chip">${c.total} / ${c.meta} blocos</span></div>
-        <div class="barra"><span style="width:${c.pct}%"></span></div>
-        ${gradeBlocos(c, 60)}
-        <div class="legenda">
-          <span><i class="bloco verde"></i> ${c.desafios} desafios</span>
-          <span><i class="bloco roxo"></i> +${c.ganhos} convivência</span>
-          <span><i class="bloco perdido"></i> −${c.perdas} perdidos</span>
-        </div>
-      </div>
-      <div class="card branco clicavel centro" data-ir="turma">
-        <h3>🌡️ Convivência</h3>
-        ${termometro(c.ultima)}
-        <div class="mini">última aula</div>
-      </div>
-      <div class="card branco clicavel" data-ir="ranking">
-        <h3>🏆 Top 3</h3>
-        ${pub ? pub.ranking.slice(0, 3).map((r, i) => `
-          <div class="top-linha"><span class="medalha">${['🥇', '🥈', '🥉'][i]}</span>${avatar(r.avatar, 34)}<b>${esc(r.nome)}</b><span class="pts">${r.pontos} pts</span></div>`).join('') : '<p>Carregando…</p>'}
-      </div>
-    </div>`;
-    return html;
-  }
-
-  function viewAprender() {
-    return `
-    <div class="titulo-linha"><h1>Aprender</h1><span class="chip">🔐 ${esc(CONFIG.TEMA)}</span></div>
-    <div class="resumo">${CONTEUDO.resumo.map((r, i) => `
-      <div class="card branco resumo-item"><span class="num n${i}">${i + 1}</span><h3>${r.titulo}</h3><p>${r.texto}</p></div>`).join('')}
-    </div>
-
-    <h2 class="secao">🧪 Laboratório de cifras</h2>
-    <div class="card branco lab">
-      <div class="lab-controles">
-        <label>Cifra
-          <select id="labCifra"><option value="cesar">César</option><option value="atbash">Atbash</option><option value="polibio">Quadrado de Políbio</option><option value="inverter">De trás pra frente</option></select></label>
-        <label>Modo
-          <select id="labModo"><option value="c">Cifrar 🔒</option><option value="d">Decifrar 🔓</option></select></label>
-        <label class="lab-chave">Chave: <b id="labChaveTxt">3</b>
-          <input type="range" id="labChave" min="1" max="25" value="3"></label>
-      </div>
-      <div class="lab-io">
-        <textarea id="labIn" rows="2" placeholder="Digite uma mensagem…">OLA TURMA</textarea>
-        <div class="lab-seta">➜</div>
-        <div id="labOut" class="lab-out"></div>
-      </div>
-      <div id="labAlfa" class="alfabeto"></div>
-    </div>
-
-    <h2 class="secao">🌐 Criptografia moderna: RSA</h2>
-    <div class="card branco rsa">
-      <p class="rsa-intro">${CONTEUDO.rsa.intro}</p>
-      <div class="rsa-passos">${CONTEUDO.rsa.passos.map((p, i) => `
-        <div class="rsa-passo"><span class="rsa-emoji">${p.emoji}</span><span class="rsa-tit">${p.titulo}</span><p>${p.texto}</p></div>
-        ${i < CONTEUDO.rsa.passos.length - 1 ? '<span class="rsa-seta">→</span>' : ''}`).join('')}
-      </div>
-      <p class="rsa-exemplo">💡 ${CONTEUDO.rsa.exemplo}</p>
-    </div>
-
-    <h2 class="secao">🃏 Cards de conhecimento <small>(toque para virar)</small></h2>
-    <div class="flips">${CONTEUDO.cards.map(c => `
-      <button class="flip ${c.cor}" aria-label="${esc(c.titulo)}">
-        <span class="flip-in">
-          <span class="face frente"><span class="flip-emoji">${c.emoji}</span><b>${c.titulo}</b><span>${c.frente}</span><em>virar ↻</em></span>
-          <span class="face verso"><b>${c.emoji} ${c.titulo}</b><span>${c.verso}</span><span class="curio">💡 ${c.curiosidade}</span></span>
-        </span>
-      </button>`).join('')}
-    </div>`;
-  }
-
-  function viewDesafios() {
-    const feitos = new Set(state.me ? state.me.resolvidos : []);
-    const cores = { 'Fácil': 'green', 'Médio': 'yellow', 'Difícil': 'coral', 'Lendário': 'purple' };
-    return `
-    <div class="titulo-linha"><h1>Desafios</h1>
-      ${state.me ? `<span class="chip">✅ ${feitos.size} de ${DESAFIOS.length} concluídos</span>` : '<span class="chip">🔑 Entre com seu código para registrar seu progresso</span>'}
-    </div>
-    <div class="desafios">${DESAFIOS.map((d, i) => `
-      <button class="desafio ${cores[d.nivel] || 'blue'} ${feitos.has(d.id) ? 'feito' : ''}" data-abrir="${d.id}">
-        <span class="d-num">#${i + 1}</span>
-        <span class="d-emoji">${d.emoji}</span>
-        <b>${esc(d.titulo)}</b>
-        <span class="d-meta"><span class="tag nivel">${d.nivel}</span><span class="tag">${d.pontos} pts</span></span>
-        ${feitos.has(d.id) ? '<span class="d-ok">✔ Resolvido</span>' : '<span class="d-ir">Resolver →</span>'}
-      </button>`).join('')}
-    </div>`;
-  }
-
-  function viewRanking() {
-    const pub = state.pub;
-    if (!pub) return '<p>Carregando…</p>';
-    const r = pub.ranking;
-    const meuNome = state.me && state.me.aluno.nome;
-    const meuPos = state.me && state.me.posicao;
-    const max = Math.max(1, ...r.map(x => x.pontos));
-    const podio = [r[1], r[0], r[2]];
-    return `
-    <div class="titulo-linha"><h1>Ranking</h1><span class="chip">🏆 ${r.length} detetives</span></div>
-    <div class="podio">${podio.map((p, i) => p ? `
-      <div class="degrau d${[2, 1, 3][i]}">
-        ${[2, 1, 3][i] === 1 ? '<span class="coroa">👑</span>' : ''}
-        ${avatar(p.avatar, [2, 1, 3][i] === 1 ? 76 : 60)}
-        <b>${esc(p.nome)}</b><span>${p.pontos} pts</span>
-        <div class="bloco-podio">${[2, 1, 3][i]}º</div>
-      </div>` : '<div></div>').join('')}
-    </div>
-    <div class="card branco tabela">
-      <div class="tab-cab"><span>#</span><span>Nome</span><span>Desafios</span><span>Pontos</span></div>
-      ${r.map((x, i) => {
-        const faixa = i < r.length / 3 ? 'green' : i < r.length * 2 / 3 ? 'yellow' : 'coral';
-        const eu = meuPos === i + 1 && meuNome === x.nome;
-        return `<div class="tab-linha ${faixa} ${eu ? 'eu' : ''}">
-          <span class="pos">${i + 1}</span>
-          <span class="nome">${avatar(x.avatar, 40)}<b>${esc(x.nome)}</b>${eu ? '<span class="tag eu-tag">você</span>' : ''}</span>
-          <span><span class="bolinha">${x.desafios}</span></span>
-          <span class="pts-bar"><span class="barra-pts"><span style="width:${x.pontos / max * 100}%"></span></span><b>${x.pontos}</b></span>
-        </div>`;
-      }).join('')}
-    </div>`;
-  }
-
-  function viewTurma() {
-    const c = coletivo();
-    const conv = (state.pub && state.pub.convivencia) || [];
-    return `
-    <div class="titulo-linha"><h1>Progresso coletivo</h1><span class="chip">🎓 ${esc(CONFIG.NOME_TURMA)}</span></div>
-    <div class="linha-coletivo">
-      <div class="card branco">
-        <div class="card-cab"><h3>🧱 Nossa construção</h3><span class="chip grande">${c.total} / ${c.meta} blocos · ${c.pct}%</span></div>
-        <div class="barra grande"><span style="width:${c.pct}%"></span></div>
-        ${gradeBlocos(c)}
-        <div class="legenda">
-          <span><i class="bloco verde"></i> Desafio resolvido (1 bloco cada)</span>
-          <span><i class="bloco roxo"></i> Bônus de boa convivência</span>
-          <span><i class="bloco perdido"></i> Blocos que sumiram por convivência ruim</span>
-        </div>
-      </div>
-      <div class="card cor purple termo-card">
-        <h3>🌡️ Termômetro de convivência</h3>
-        ${termometro(c.ultima, true)}
-        ${c.media ? `<div class="mini forte">Média da turma: ${c.media.toFixed(1)} / 5</div>` : ''}
-        <div class="regras">
-          <div>🤩 5 → +3 blocos</div><div>😊 4 → +2 blocos</div><div>😐 3 → nada muda</div>
-          <div>😕 2 → −3 blocos</div><div>😣 1 → −5 blocos</div>
-        </div>
-      </div>
-    </div>
-    <h2 class="secao">📅 Diário das aulas</h2>
-    <div class="timeline">${conv.slice().reverse().map(a => {
-      const h = HUMOR[a.nota] || HUMOR[3];
-      return `<div class="aula" style="--c:${h.cor}">
-        <span class="aula-emoji">${h.emoji}</span>
-        <div class="aula-txt"><b>${esc(a.aula)}</b><span class="mini">${esc(a.data)}${a.comentario ? ' · ' + esc(a.comentario) : ''}</span></div>
-        <span class="aula-blocos ${a.blocos > 0 ? 'mais' : a.blocos < 0 ? 'menos' : ''}">${a.blocos > 0 ? '+' : ''}${a.blocos} 🧱</span>
-      </div>`;
-    }).join('') || '<p>Nenhuma aula registrada ainda.</p>'}</div>`;
-  }
-
-  // ================= RENDER =================
   function render() {
-    const v = state.view;
-    const fn = { painel: viewPainel, aprender: viewAprender, desafios: viewDesafios, ranking: viewRanking, turma: viewTurma }[v];
-    $('#app').innerHTML = `<section class="view">${fn()}</section>`;
-    $$('[data-view]').forEach(b => b.classList.toggle('ativo', b.dataset.view === v));
+    const r = rota();
     renderUser();
-    if (v === 'aprender') ligarLab();
+    const main = $('#app');
+    if (r.pagina === 'lista') main.innerHTML = viewLista();
+    else if (r.id === 'deslizando') main.innerHTML = viewDeslizando();
+    else if (r.id === 'cesar') { main.innerHTML = viewCesar(); ligarCesar(); }
+    if (r.id === 'deslizando' && state.ds && state.ds.fase === 'jogo') ligarDeck();
   }
 
   function renderUser() {
     const me = state.me;
     $('#userArea').innerHTML = me
-      ? `<span class="user-chip">${avatar(me.aluno.avatar, 34)}<b>${esc(me.aluno.nome)}</b><span class="pts-mini">${me.pontos} pts</span></span>
-         <button class="btn mini-btn" data-sair title="Sair">Sair</button>`
-      : `<button class="btn verde" data-entrar>🔑 Entrar</button>`;
+      ? `<div class="user">
+           <span class="avatar">${esc(iniciais(me.aluno.nome))}</span>
+           <span class="user-txt"><b>${esc(me.aluno.nome)}</b><small>${me.pontos || 0} pontos</small></span>
+           <button class="icon-btn" data-sair title="Sair" aria-label="Sair">${icon('log-out')}</button>
+         </div>`
+      : `<button class="btn btn-dark btn-sm" data-entrar>${icon('key-round')}Entrar</button>`;
   }
 
-  // ================= LABORATÓRIO =================
-  const ALFA = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
-  const GRADE = 'ABCDEFGHIJKLMNOPQRSTUVXYZ'; // V e W dividem a casa 52
-  function polibio(txt, modo) {
-    const t = txt.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
-    if (modo === 'c') {
-      return t.split(/\s+/).filter(Boolean).map(p => [...p].filter(ch => ALFA.includes(ch)).map(ch => {
-        const i = GRADE.indexOf(ch === 'W' ? 'V' : ch);
-        return `${Math.floor(i / 5) + 1}${i % 5 + 1}`;
-      }).join(' ')).join(' / ');
+  function iniciais(nome) {
+    return String(nome || '?').split(/\s+/).filter(Boolean).slice(0, 2).map(p => p[0]).join('').toUpperCase();
+  }
+
+  // ================= LISTA DE DESAFIOS =================
+  function statusDesafio(d) {
+    const feitos = resolvidos();
+    if (d.tipo === 'vf') {
+      const r = state.me && state.me.resultados && state.me.resultados[d.id];
+      return r ? { pct: 100, txt: `Concluído · ${r.acertos}/${r.total} acertos`, feito: true }
+               : { pct: 0, txt: 'Não iniciado', feito: false };
     }
-    return t.split('/').map(p => (p.match(/[1-5]{2}/g) || []).map(n => {
-      const l = GRADE[(n[0] - 1) * 5 + (n[1] - 1)];
-      return l === 'V' ? '(V/W)' : l;
-    }).join('')).join(' ');
+    const n = d.etapas.filter(e => feitos.has(e.id)).length;
+    return { pct: Math.round(n / d.etapas.length * 100),
+      txt: n === d.etapas.length ? 'Concluído' : n ? `${n} de ${d.etapas.length} etapas` : 'Não iniciado',
+      feito: n === d.etapas.length };
   }
-  function cifrar(txt, tipo, chave, modo) {
-    const t = txt.normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase();
-    if (tipo === 'inverter') return [...t].reverse().join('');
-    return [...t].map(ch => {
-      const i = ALFA.indexOf(ch);
-      if (i < 0) return ch;
-      if (tipo === 'atbash') return ALFA[25 - i];
-      const k = modo === 'c' ? chave : 26 - chave;
-      return ALFA[(i + k) % 26];
-    }).join('');
+
+  function metaDesafio(d) {
+    if (d.tipo === 'vf') return [
+      [icon('list-checks'), `${d.afirmacoes.length} afirmações`],
+      [icon('trophy'), `até ${d.afirmacoes.length * d.pontosPorAcerto} pontos`],
+    ];
+    return [
+      [icon('layers'), `${d.etapas.length} etapas`],
+      [icon('trophy'), `até ${d.etapas.reduce((s, e) => s + e.pontos, 0)} pontos`],
+    ];
   }
-  function ligarLab() {
-    const upd = () => {
-      const tipo = $('#labCifra').value, modo = $('#labModo').value, chave = +$('#labChave').value;
-      $('#labChaveTxt').textContent = chave;
-      $('.lab-chave').style.display = tipo === 'cesar' ? '' : 'none';
-      $('#labModo').parentElement.style.display = tipo === 'cesar' || tipo === 'polibio' ? '' : 'none';
-      $('#labOut').textContent = (tipo === 'polibio' ? polibio($('#labIn').value, modo) : cifrar($('#labIn').value, tipo, chave, modo)) || '…';
-      if (tipo === 'polibio') {
-        $('#labAlfa').innerHTML = `<div class="grade"><span></span>${[1, 2, 3, 4, 5].map(n => `<span class="g-cab">${n}</span>`).join('')}${
-          [0, 1, 2, 3, 4].map(r => `<span class="g-cab">${r + 1}</span>${[0, 1, 2, 3, 4].map(c => {
-            const l = GRADE[r * 5 + c];
-            return `<span class="g-cel">${l === 'V' ? 'V/W' : l}</span>`;
-          }).join('')}`).join('')}</div>
-          <p class="mini">Linha primeiro, coluna depois: <b>H = 23</b>. Para decifrar, digite os números (ex.: 23 15 31 31 35). Use / para separar palavras.</p>`;
-        return;
-      }
-      const cima = ALFA.split('');
-      const baixo = cima.map(l => cifrar(l, tipo === 'inverter' ? 'nada' : tipo, chave, 'c'));
-      $('#labAlfa').innerHTML = tipo === 'inverter'
-        ? '<p class="mini">Nesta cifra as letras não mudam — só a ordem fica ao contrário!</p>'
-        : cima.map((l, i) => `<span class="par"><b>${l}</b><i>↓</i><b class="cif">${baixo[i]}</b></span>`).join('');
+
+  function viewLista() {
+    return `
+    <section class="page">
+      <header class="page-head">
+        <p class="eyebrow">${esc(CONFIG.TEMA)} · ${esc(CONFIG.NOME_TURMA)}</p>
+        <h1>Desafios</h1>
+        <p class="lead">Resolva os desafios para registrar seu progresso. Cada desafio tem regras próprias — leia com atenção antes de começar.</p>
+      </header>
+
+      ${state.me ? '' : `
+      <div class="signin">
+        <div class="signin-ic">${icon('lock-keyhole')}</div>
+        <div class="signin-txt">
+          <b>Entre com seu código para registrar o progresso</b>
+          <span>O código é pessoal. Seu progresso individual só aparece para você.</span>
+        </div>
+        <form class="signin-form" data-login>
+          <input name="codigo" placeholder="Código" autocomplete="off" maxlength="12" aria-label="Código">
+          <button class="btn btn-dark">Entrar</button>
+        </form>
+      </div>`}
+
+      <div class="ch-list">
+        ${DESAFIOS.map(d => {
+          const s = statusDesafio(d);
+          return `
+          <a class="ch-card ${d.cor}" href="#desafio/${d.id}">
+            <div class="ch-top">
+              <span class="ch-icon">${icon(d.icone)}</span>
+              <span class="ch-num">${d.numero}</span>
+            </div>
+            <p class="ch-sub">${esc(d.subtitulo)}</p>
+            <h2>${esc(d.titulo)}</h2>
+            <p class="ch-desc">${esc(d.descricao)}</p>
+            <ul class="ch-meta">${metaDesafio(d).map(([i, t]) => `<li>${i}${t}</li>`).join('')}</ul>
+            <div class="ch-foot">
+              <div class="ch-status ${s.feito ? 'feito' : ''}">
+                <span>${s.feito ? icon('circle-check') : ''}${s.txt}</span>
+                <span class="meter"><span style="width:${s.pct}%"></span></span>
+              </div>
+              <span class="ch-cta">${s.feito ? 'Rever' : s.pct ? 'Continuar' : 'Começar'}${icon('arrow-right')}</span>
+            </div>
+          </a>`;
+        }).join('')}
+      </div>
+    </section>`;
+  }
+
+  function cabecalhoDesafio(d, extra) {
+    return `
+    <a class="back" href="#desafios">${icon('arrow-left')}Desafios</a>
+    <header class="ch-head ${d.cor}">
+      <span class="ch-icon lg">${icon(d.icone)}</span>
+      <div>
+        <p class="eyebrow">Desafio ${d.numero} · ${esc(d.subtitulo)}</p>
+        <h1>${esc(d.titulo)}</h1>
+      </div>
+      ${extra || ''}
+    </header>`;
+  }
+
+  // ================= DESLIZANDO =================
+  function novoJogo(d) {
+    const ordem = d.afirmacoes.map((_, i) => i);
+    for (let i = ordem.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [ordem[i], ordem[j]] = [ordem[j], ordem[i]]; }
+    return { fase: 'jogo', ordem, pos: 0, respostas: Array(d.afirmacoes.length).fill('') };
+  }
+
+  function viewDeslizando() {
+    const d = desafio('deslizando');
+    const anterior = state.me && state.me.resultados && state.me.resultados[d.id];
+    if (anterior) state.ds = { fase: 'resultado', resultado: anterior };
+    if (!state.ds) state.ds = { fase: 'intro' };
+    const ds = state.ds;
+
+    if (ds.fase === 'intro') {
+      return `<section class="page narrow">${cabecalhoDesafio(d)}
+        <div class="panel intro">
+          <p class="intro-lead">${esc(d.descricao)}</p>
+          <div class="rules">
+            <div class="rule"><span class="rule-ic f">${icon('arrow-left')}</span><div><b>Falso</b><span>Deslize para a esquerda ou use a tecla ←</span></div></div>
+            <div class="rule"><span class="rule-ic v">${icon('arrow-right')}</span><div><b>Verdadeiro</b><span>Deslize para a direita ou use a tecla →</span></div></div>
+            <div class="rule"><span class="rule-ic">${icon('target')}</span><div><b>${d.afirmacoes.length} afirmações · ${d.pontosPorAcerto} pontos por acerto</b><span>Não dá para voltar atrás. Só a primeira tentativa vale pontos.</span></div></div>
+          </div>
+          ${state.me
+            ? `<button class="btn btn-dark btn-lg" data-comecar>${icon('play')}Começar</button>`
+            : `<button class="btn btn-dark btn-lg" data-entrar>${icon('key-round')}Entrar para começar</button>`}
+        </div></section>`;
+    }
+
+    if (ds.fase === 'jogo' || ds.fase === 'enviando') {
+      const total = ds.ordem.length;
+      const cartas = ds.ordem.slice(ds.pos, ds.pos + 3).map((idx, k) => `
+        <div class="swipe ${k === 0 ? 'top' : ''}" style="--k:${k}" data-idx="${idx}">
+          <span class="swipe-label">Afirmação ${String(ds.pos + k + 1).padStart(2, '0')}</span>
+          <p>${esc(d.afirmacoes[idx].texto)}</p>
+          <span class="stamp v">${icon('check')}Verdadeiro</span>
+          <span class="stamp f">${icon('x')}Falso</span>
+        </div>`).reverse().join('');
+      return `<section class="page narrow">${cabecalhoDesafio(d)}
+        <div class="game">
+          <div class="game-bar">
+            <span>${Math.min(ds.pos + 1, total)} <small>/ ${total}</small></span>
+            <span class="meter"><span style="width:${ds.pos / total * 100}%"></span></span>
+          </div>
+          <div class="deck">${ds.fase === 'enviando'
+            ? `<div class="sending"><span class="spinner"></span>Conferindo suas respostas…</div>` : cartas}</div>
+          <div class="game-actions">
+            <button class="choice f" data-vf="F" ${ds.fase !== 'jogo' ? 'disabled' : ''}>${icon('x')}<span>Falso</span></button>
+            <button class="choice v" data-vf="V" ${ds.fase !== 'jogo' ? 'disabled' : ''}>${icon('check')}<span>Verdadeiro</span></button>
+          </div>
+        </div></section>`;
+    }
+
+    // Resultado
+    const r = ds.resultado;
+    const pct = r.acertos / r.total;
+    const C = 2 * Math.PI * 52;
+    const nome = v => v === 'V' ? 'Verdadeiro' : v === 'F' ? 'Falso' : '—';
+    return `<section class="page narrow">${cabecalhoDesafio(d)}
+      <div class="panel result">
+        <svg class="ring" viewBox="0 0 120 120" aria-hidden="true">
+          <circle cx="60" cy="60" r="52" class="ring-bg"/>
+          <circle cx="60" cy="60" r="52" class="ring-fg" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - pct)}"/>
+        </svg>
+        <div class="result-num"><b>${r.acertos}</b><span>de ${r.total}</span></div>
+        <div class="result-txt">
+          <p class="eyebrow">Resultado</p>
+          <h2>${pct === 1 ? 'Gabaritou!' : pct >= 0.75 ? 'Muito bem!' : pct >= 0.5 ? 'Bom começo.' : 'Vale revisar os conceitos.'}</h2>
+          <p>Você acertou <b>${r.acertos}</b> de ${r.total} afirmações e somou <b>${r.pontos} pontos</b>. Veja abaixo a explicação de cada uma.</p>
+        </div>
+      </div>
+      <ol class="review">
+        ${d.afirmacoes.map((a, i) => {
+          const ok = r.resposta[i] === r.gabarito[i];
+          return `<li class="${ok ? 'ok' : 'erro'}">
+            <span class="rv-ic">${icon(ok ? 'circle-check' : 'circle-x')}</span>
+            <div>
+              <p class="rv-q">${esc(a.texto)}</p>
+              <p class="rv-a"><span>Resposta: <b>${nome(r.gabarito[i])}</b></span>${ok ? '' : `<span>Você marcou: ${nome(r.resposta[i])}</span>`}</p>
+              <p class="rv-e">${esc(a.explicacao)}</p>
+            </div>
+          </li>`;
+        }).join('')}
+      </ol>
+      <div class="next"><a class="btn btn-dark btn-lg" href="#desafio/cesar">Próximo desafio: Cifra de César${icon('arrow-right')}</a></div>
+    </section>`;
+  }
+
+  function ligarDeck() {
+    const card = $('.swipe.top');
+    if (!card) return;
+    let x0 = null, dx = 0, id = null;
+    const aplicar = () => {
+      card.style.transform = `translateX(${dx}px) rotate(${dx / 18}deg)`;
+      const t = Math.min(1, Math.abs(dx) / 110);
+      card.style.setProperty('--v', dx > 0 ? t : 0);
+      card.style.setProperty('--f', dx < 0 ? t : 0);
     };
-    ['#labCifra', '#labModo', '#labChave', '#labIn'].forEach(s => $(s).addEventListener('input', upd));
-    upd();
+    card.addEventListener('pointerdown', e => {
+      x0 = e.clientX; id = e.pointerId; card.setPointerCapture(id); card.classList.add('drag');
+    });
+    card.addEventListener('pointermove', e => { if (x0 === null) return; dx = e.clientX - x0; aplicar(); });
+    const soltar = () => {
+      if (x0 === null) return;
+      x0 = null; card.classList.remove('drag');
+      if (Math.abs(dx) > 110) responderCarta(dx > 0 ? 'V' : 'F');
+      else { dx = 0; card.style.transform = ''; card.style.setProperty('--v', 0); card.style.setProperty('--f', 0); }
+    };
+    card.addEventListener('pointerup', soltar);
+    card.addEventListener('pointercancel', soltar);
   }
 
-  // ================= DESAFIO (modal) =================
-  function abrirDesafio(id) {
-    const d = DESAFIOS.find(x => x.id === id);
-    if (!d) return;
-    const feito = state.me && state.me.resolvidos.includes(d.id);
-    const dlg = $('#dlgDesafio');
-    $('#dlgDesafioCorpo').innerHTML = `
-      <div class="dlg-topo"><span class="d-emoji grande">${d.emoji}</span>
-        <div><b class="dlg-titulo">${esc(d.titulo)}</b><div class="d-meta"><span class="tag">${d.nivel}</span><span class="tag">⭐ ${d.pontos} pts</span></div></div></div>
-      <p>${d.enunciado}</p>
-      ${d.mensagem ? `<div class="mensagem">${esc(d.mensagem)}</div>` : ''}
-      ${feito ? '<div class="feedback ok">✔ Você já resolveu este desafio! Mandou bem.</div>' : `
-      <form data-responder="${d.id}">
-        ${d.opcoes ? `<div class="opcoes">${d.opcoes.map(o => `
-          <label class="opcao"><input type="radio" name="resposta" value="${esc(o.charAt(0))}" required><span>${esc(o)}</span></label>`).join('')}</div>`
-        : `<input name="resposta" class="resposta" placeholder="Sua resposta…" autocomplete="off" required maxlength="60">`}
-        <details class="dica"><summary>💡 Ver dica</summary>${esc(d.dica)}</details>
-        <div class="feedback" id="feedback" hidden></div>
-        <button class="btn verde largo">${state.me ? 'Enviar resposta' : '🔑 Entrar para responder'}</button>
-      </form>`}`;
-    dlg.showModal();
-    const inp = dlg.querySelector('.resposta');
-    if (inp) inp.focus();
+  let animando = false;
+  function responderCarta(v) {
+    const ds = state.ds;
+    if (!ds || ds.fase !== 'jogo' || animando) return;
+    const card = $('.swipe.top');
+    if (!card) return;
+    animando = true;
+    ds.respostas[+card.dataset.idx] = v;
+    card.classList.add('saindo');
+    card.style.setProperty(v === 'V' ? '--v' : '--f', 1);
+    card.style.transform = `translateX(${v === 'V' ? 640 : -640}px) rotate(${v === 'V' ? 24 : -24}deg)`;
+    setTimeout(async () => {
+      animando = false;
+      ds.pos++;
+      if (ds.pos >= ds.ordem.length) { ds.fase = 'enviando'; render(); await enviarDeslizando(); }
+      else render();
+    }, 260);
   }
 
-  async function responder(form) {
-    if (!state.me) { $('#dlgDesafio').close(); abrirLogin(); return; }
-    const id = form.dataset.responder;
+  async function enviarDeslizando() {
+    const ds = state.ds;
+    try {
+      const r = await Api.responder(state.codigo, 'deslizando', ds.respostas.join(''));
+      if (!r.ok) throw new Error(r.erro);
+      state.ds = { fase: 'resultado', resultado: r };
+      await carregarAluno();
+    } catch (e) {
+      toast(e.message || 'Não foi possível enviar. Tente de novo.', 'erro');
+      ds.fase = 'jogo'; ds.pos = ds.ordem.length - 1;
+    }
+    render();
+  }
+
+  // ================= CIFRA DE CÉSAR =================
+  function etapaAtual(d) {
+    const feitos = resolvidos();
+    const i = d.etapas.findIndex(e => !feitos.has(e.id));
+    return i < 0 ? d.etapas.length - 1 : i;
+  }
+
+  function viewCesar() {
+    const d = desafio('cesar');
+    const feitos = resolvidos();
+    const atual = etapaAtual(d);
+    if (state.cs.sel == null || state.cs.sel > atual) state.cs.sel = atual;
+    const sel = state.cs.sel, e = d.etapas[sel];
+    const feita = feitos.has(e.id);
+    const total = d.etapas.filter(x => feitos.has(x.id)).length;
+
+    return `<section class="page">${cabecalhoDesafio(d, `<span class="head-chip">${total} / ${d.etapas.length} etapas</span>`)}
+      <div class="cesar">
+        <div class="stages">
+          <ol class="stepper">
+            ${d.etapas.map((x, i) => {
+              const ok = feitos.has(x.id), lock = i > atual;
+              return `<li><button class="step ${ok ? 'ok' : ''} ${i === sel ? 'sel' : ''}" data-etapa="${i}" ${lock ? 'disabled' : ''}>
+                <span class="step-n">${ok ? icon('check') : lock ? icon('lock-keyhole') : i + 1}</span>
+                <span class="step-t">${esc(x.titulo)}<small>${x.pontos} pontos</small></span>
+              </button></li>`;
+            }).join('')}
+          </ol>
+
+          <article class="panel stage">
+            <div class="stage-top">
+              <p class="eyebrow">Etapa ${sel + 1} de ${d.etapas.length}</p>
+              <span class="key-chip ${e.chave == null ? 'unk' : ''}">${icon('key-round')}${e.chave == null ? 'Chave desconhecida' : 'Chave ' + e.chave}</span>
+            </div>
+            <h2>${esc(e.titulo)}</h2>
+            <p class="stage-txt">${esc(e.enunciado)}</p>
+            <div class="cipher">${esc(e.mensagem)}</div>
+            ${feita ? `
+              <div class="feedback ok">${icon('circle-check')}Etapa concluída. +${e.pontos} pontos.</div>
+              ${sel < d.etapas.length - 1 ? `<button class="btn btn-dark" data-etapa="${sel + 1}">Próxima etapa${icon('arrow-right')}</button>`
+                : `<div class="done-all">${icon('trophy')}<div><b>Desafio concluído</b><span>Você completou todas as etapas da Cifra de César.</span></div></div>`}`
+            : state.me ? `
+              <form class="answer" data-etapa-form="${e.id}">
+                <input name="resposta" placeholder="Digite sua resposta" autocomplete="off" maxlength="80" required>
+                <button class="btn btn-dark">Verificar</button>
+              </form>
+              <div class="feedback" id="fb" hidden></div>
+              <details class="hint"><summary>${icon('lightbulb')}Ver dica</summary><p>${esc(e.dica)}</p></details>`
+            : `<button class="btn btn-dark" data-entrar>${icon('key-round')}Entrar para responder</button>`}
+          </article>
+        </div>
+
+        <aside class="panel wheel-panel">
+          <div class="wp-head">
+            <h3>Disco de cifra</h3>
+            <p>Anel externo: texto claro. Anel interno: texto cifrado.</p>
+          </div>
+          ${discoSVG()}
+          <div class="wheel-ctrl">
+            <button class="icon-btn lg" data-girar="-1" aria-label="Diminuir chave">${icon('chevron-left')}</button>
+            <span class="key-out">Girar o disco</span>
+            <button class="icon-btn lg" data-girar="1" aria-label="Aumentar chave">${icon('chevron-right')}</button>
+          </div>
+          <div class="strip-wrap"><div class="strip-legend"><span>Claro</span><span class="ci">Cifrado</span></div><div class="strip" id="strip"></div></div>
+        </aside>
+      </div>
+    </section>`;
+  }
+
+  function discoSVG() {
+    const step = 360 / 26, cx = 160, cy = 160;
+    const pos = (i, r) => { const a = i * step * Math.PI / 180; return [cx + r * Math.sin(a), cy - r * Math.cos(a)]; };
+    const letras = (r, cls) => [...ALFA].map((l, i) => {
+      const [x, y] = pos(i, r);
+      return `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" class="${cls}" transform="rotate(${(i * step).toFixed(2)} ${x.toFixed(1)} ${y.toFixed(1)})">${l}</text>`;
+    }).join('');
+    const ticks = (r1, r2, cls) => [...ALFA].map((_, i) => {
+      const a = (i + 0.5) * step * Math.PI / 180;
+      return `<line x1="${(cx + r1 * Math.sin(a)).toFixed(1)}" y1="${(cy - r1 * Math.cos(a)).toFixed(1)}" x2="${(cx + r2 * Math.sin(a)).toFixed(1)}" y2="${(cy - r2 * Math.cos(a)).toFixed(1)}" class="${cls}"/>`;
+    }).join('');
+    return `
+    <svg class="wheel" viewBox="0 0 320 320" role="img" aria-label="Disco de cifra de César">
+      <circle cx="160" cy="160" r="156" class="w-out"/>
+      <path d="M ${pos(-0.5, 156).join(' ')} A 156 156 0 0 1 ${pos(0.5, 156).join(' ')} L ${pos(0.5, 74).join(' ')} A 74 74 0 0 0 ${pos(-0.5, 74).join(' ')} Z" class="w-mark"/>
+      ${ticks(118, 156, 'w-tick')}
+      ${letras(137, 'w-l-out')}
+      <g id="wInner" class="w-inner" style="transform: rotate(${-state.cs.rot * step}deg)">
+        <circle cx="160" cy="160" r="118" class="w-in"/>
+        ${ticks(76, 118, 'w-tick in')}
+        ${letras(97, 'w-l-in')}
+      </g>
+      <circle cx="160" cy="160" r="76" class="w-center"/>
+      <text x="160" y="150" class="w-c-small">CHAVE</text>
+      <text x="160" y="180" class="w-c-big" id="wKey">${mod(state.cs.rot, 26)}</text>
+    </svg>`;
+  }
+
+  function atualizarDisco() {
+    const k = mod(state.cs.rot, 26);
+    const g = $('#wInner'); if (!g) return;
+    g.style.transform = `rotate(${-state.cs.rot * 360 / 26}deg)`;
+    $('#wKey').textContent = k;
+    $('#strip').innerHTML = [...ALFA].map((l, i) => `<span class="pair"><b>${l}</b><i>${ALFA[(i + k) % 26]}</i></span>`).join('');
+  }
+
+  function ligarCesar() { atualizarDisco(); }
+
+  async function responderEtapa(form) {
+    const id = form.dataset.etapaForm;
     const resposta = new FormData(form).get('resposta');
-    const btn = form.querySelector('button');
-    const fb = form.querySelector('#feedback');
-    btn.disabled = true; btn.textContent = 'Conferindo…';
+    const btn = form.querySelector('button'), fb = $('#fb');
+    btn.disabled = true; btn.textContent = 'Verificando…';
     try {
       const r = await Api.responder(state.codigo, id, resposta);
-      fb.hidden = false;
-      if (!r.ok) { fb.className = 'feedback erro'; fb.textContent = r.erro || 'Algo deu errado.'; }
-      else if (r.correta) {
-        fb.className = 'feedback ok';
-        fb.textContent = r.jaResolvido ? 'Você já tinha resolvido! ✔' : `🎉 Correto! +${r.pontosGanhos} pontos e +1 bloco para a turma!`;
-        confete();
-        await Promise.all([carregarAluno(), carregarPublico()]);
-        setTimeout(() => { $('#dlgDesafio').close(); render(); }, 1400);
+      if (!r.ok) throw new Error(r.erro);
+      if (r.correta) {
+        await carregarAluno();
+        toast(`Correto! +${r.pontosGanhos || 0} pontos`);
+        render();
         return;
-      } else {
-        fb.className = 'feedback erro';
-        fb.textContent = '❌ Ainda não… Tente de novo! (Que tal ver a dica?)';
-        form.classList.remove('tremer'); void form.offsetWidth; form.classList.add('tremer');
       }
+      fb.hidden = false; fb.className = 'feedback erro';
+      fb.innerHTML = `${icon('circle-x')}Ainda não está certo. Confira o disco e tente novamente.`;
+      form.classList.remove('shake'); void form.offsetWidth; form.classList.add('shake');
     } catch (e) {
-      fb.hidden = false; fb.className = 'feedback erro'; fb.textContent = 'Sem conexão com o servidor.';
+      fb.hidden = false; fb.className = 'feedback erro'; fb.innerHTML = `${icon('info')}${esc(e.message || 'Sem conexão com o servidor.')}`;
     }
-    btn.disabled = false; btn.textContent = 'Enviar resposta';
+    btn.disabled = false; btn.textContent = 'Verificar';
   }
 
   // ================= LOGIN =================
   function abrirLogin() {
-    $('#dlgLogin').showModal();
-    $('#dlgLogin input').value = '';
+    const dlg = $('#dlgLogin');
+    dlg.showModal();
+    dlg.querySelector('input').value = '';
     $('#loginErro').hidden = true;
-    $('#dlgLogin input').focus();
+    dlg.querySelector('input').focus();
   }
 
   async function entrar(codigo, erroEl) {
@@ -478,7 +440,8 @@
     const r = await Api.aluno(codigo).catch(() => ({ ok: false, erro: 'Sem conexão com o servidor.' }));
     if (r.ok) {
       state.codigo = codigo; state.me = r; store.set('cripto_codigo', codigo);
-      toast(`Bem-vindo(a), ${r.aluno.nome}! ${r.aluno.avatar}`);
+      state.ds = null; state.cs.sel = null;
+      toast(`Bem-vindo(a), ${r.aluno.nome}`);
       render();
       return true;
     }
@@ -487,49 +450,39 @@
     return false;
   }
 
-  // ================= EFEITOS =================
+  // ================= UTILIDADES =================
   function toast(msg, tipo) {
     const t = $('#toast');
     t.textContent = msg; t.className = 'toast show ' + (tipo || '');
-    clearTimeout(t._t); t._t = setTimeout(() => t.className = 'toast', 2800);
-  }
-
-  function confete() {
-    const cores = ['#7ED321', '#FFC12E', '#FF7A59', '#3FA9F5', '#9B6BFF'];
-    for (let i = 0; i < 60; i++) {
-      const s = document.createElement('i');
-      s.className = 'confete';
-      s.style.left = Math.random() * 100 + 'vw';
-      s.style.background = cores[i % cores.length];
-      s.style.animationDelay = Math.random() * 0.4 + 's';
-      s.style.setProperty('--x', (Math.random() * 200 - 100) + 'px');
-      document.body.appendChild(s);
-      setTimeout(() => s.remove(), 2200);
-    }
+    clearTimeout(t._t); t._t = setTimeout(() => t.className = 'toast', 2600);
   }
 
   // ================= EVENTOS =================
-  function irPara(v) {
-    if (!VIEWS.includes(v)) v = 'painel';
-    state.view = v;
-    if (location.hash.slice(1) !== v) history.replaceState(null, '', '#' + v);
-    render();
-    window.scrollTo({ top: 0 });
-  }
-
   document.addEventListener('click', e => {
-    const t = e.target.closest('[data-view],[data-ir],[data-abrir],[data-entrar],[data-sair],.flip,[data-fechar]');
+    const t = e.target.closest('[data-entrar],[data-sair],[data-fechar],[data-comecar],[data-vf],[data-etapa],[data-girar]');
     if (!t) return;
-    if (t.dataset.view) irPara(t.dataset.view);
-    else if (t.dataset.ir) irPara(t.dataset.ir);
-    else if (t.dataset.abrir) abrirDesafio(t.dataset.abrir);
-    else if (t.hasAttribute('data-entrar')) abrirLogin();
+    if (t.hasAttribute('data-entrar')) abrirLogin();
     else if (t.hasAttribute('data-sair')) {
-      state.me = null; state.codigo = null; store.del('cripto_codigo');
-      toast('Você saiu. Até a próxima! 👋'); render();
+      state.me = null; state.codigo = null; state.ds = null; state.cs.sel = null; store.del('cripto_codigo');
+      toast('Você saiu.'); render();
     }
     else if (t.hasAttribute('data-fechar')) t.closest('dialog').close();
-    else if (t.classList.contains('flip')) t.classList.toggle('virado');
+    else if (t.hasAttribute('data-comecar')) { state.ds = novoJogo(desafio('deslizando')); render(); }
+    else if (t.dataset.vf) responderCarta(t.dataset.vf);
+    else if (t.dataset.etapa != null) { state.cs.sel = +t.dataset.etapa; render(); }
+    else if (t.dataset.girar) { state.cs.rot += +t.dataset.girar; atualizarDisco(); }
+  });
+
+  document.addEventListener('keydown', e => {
+    if ($('dialog[open]') || /INPUT|TEXTAREA/.test(document.activeElement.tagName)) return;
+    const r = rota();
+    if (r.id === 'deslizando' && state.ds && state.ds.fase === 'jogo') {
+      if (e.key === 'ArrowRight') responderCarta('V');
+      if (e.key === 'ArrowLeft') responderCarta('F');
+    } else if (r.id === 'cesar') {
+      if (e.key === 'ArrowRight') { state.cs.rot++; atualizarDisco(); }
+      if (e.key === 'ArrowLeft') { state.cs.rot--; atualizarDisco(); }
+    }
   });
 
   document.addEventListener('submit', async e => {
@@ -540,20 +493,19 @@
       const ok = await entrar(new FormData(f).get('codigo'), f.id === 'formLogin' ? $('#loginErro') : null);
       btn.disabled = false;
       if (ok && f.closest('dialog')) f.closest('dialog').close();
-    } else if (f.dataset.responder) {
-      e.preventDefault(); responder(f);
+    } else if (f.dataset.etapaForm) {
+      e.preventDefault(); responderEtapa(f);
     }
   });
 
-  window.addEventListener('hashchange', () => irPara(location.hash.slice(1)));
+  window.addEventListener('hashchange', () => { if (rota().id !== 'deslizando' && state.ds && state.ds.fase !== 'resultado') state.ds = null; render(); window.scrollTo({ top: 0 }); });
 
   // ================= INÍCIO =================
   (async function iniciar() {
     $('#modoDemo').hidden = !MODO_DEMO;
-    state.view = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'painel';
     render();
-    await Promise.all([carregarPublico(), carregarAluno()]);
+    await carregarAluno();
+    state.carregando = false;
     render();
-    setInterval(async () => { await carregarPublico(); if (state.view !== 'aprender' && !$('dialog[open]')) render(); }, 60000);
   })();
 })();

@@ -1,6 +1,6 @@
 # 🔐 CriptoTurma
 
-Plataforma pedagógica para o 7º ano: conteúdo, desafios, ranking e progresso coletivo da turma sobre **criptografia de dados**.
+Plataforma pedagógica para o 7º ano sobre **criptografia de dados**. Nesta etapa o site contém apenas os **desafios**; ranking, termômetro de convivência e conteúdos voltarão nas próximas versões.
 
 - **Site:** HTML/CSS/JS puro, hospedado no **GitHub Pages** (não precisa de build).
 - **Banco de dados:** uma **planilha Google privada** + **Google Apps Script** (funciona como uma pequena API gratuita).
@@ -26,10 +26,10 @@ As respostas são conferidas **no servidor**, então não aparecem no código do
 2. Menu **Extensões → Apps Script**. Apague o conteúdo e cole o arquivo [`apps-script/Code.gs`](apps-script/Code.gs). Salve.
 3. No editor, selecione a função **`configurarPlanilha`** e clique em **Executar** (autorize o acesso quando pedir). Ela cria as abas:
    - **Alunos** — `codigo | nome | apelido | avatar`
-   - **Gabarito** — `id | resposta | pontos` (já vem com os 10 desafios)
+   - **Gabarito** — `id | resposta | pontos` (já vem com o gabarito dos desafios)
    - **Respostas** — preenchida sozinha a cada tentativa dos alunos
    - **Convivencia** — `data | aula | nota | blocos | comentario`
-4. Preencha a aba **Alunos** com `nome` (privado), `apelido` (aparece no ranking — ex.: "Ana L.") e um emoji em `avatar` (🦊🐼🐸🐙🦄🐯…).
+4. Preencha a aba **Alunos** com `nome` (privado) e `apelido` (o nome exibido — ex.: "Ana L.").
    Depois use o menu **🔐 CriptoTurma → Gerar códigos para novos alunos**. Entregue cada código individualmente.
 
 ### 2. Publicar a API
@@ -67,10 +67,17 @@ Quer outro valor numa aula específica? Preencha a coluna `blocos` (ex.: `-1`) e
 
 **O site atualiza** os dados a cada minuto (com cache de 30 s no servidor). Para forçar: menu **🔐 CriptoTurma → Atualizar site agora**.
 
-## Desafios
-São 10 desafios em dificuldade crescente (Fácil → Lendário): César sem chave, Atbash, Quadrado de Políbio (com a casa 52 compartilhada por V/W), análise de frequência, cifras em duas camadas, mini RSA e uma César com chave crescente.
+## Desafios (versão atual)
+| # | Desafio | Como funciona | Pontos |
+|---|---|---|---|
+| 01 | **Deslizando** | 12 afirmações de verdadeiro ou falso. O aluno desliza a carta (ou usa ← →). As respostas são corrigidas no servidor e, ao final, aparecem a correção e as explicações. **Só a primeira tentativa vale.** | 2 por acerto (até 24) |
+| 02 | **Cifra de César** | 4 etapas que se desbloqueiam em sequência (decifrar, cifrar, chave desconhecida, frase inteira), com um disco de cifra interativo. | 10 + 10 + 15 + 20 |
 
-Se a planilha foi criada com uma versão anterior, use o menu **🔐 CriptoTurma → Atualizar gabarito dos desafios** (as respostas antigas dos alunos continuam na aba Respostas, mas só contam pontos os ids que existirem no gabarito).
+Na aba **Gabarito**, o Deslizando usa `tipo = vf`: a resposta é a sequência de V/F na ordem das afirmações (`VFVFVFVFVVFV`) e `pontos` vale por acerto.
+
+Se a planilha foi criada com uma versão anterior, cole o novo `Code.gs` e use o menu **CriptoTurma → Atualizar gabarito dos desafios**.
+
+Ícones: [Lucide](https://lucide.dev) (licença ISC), embutidos em `js/icons.js`.
 
 ## Criando novos desafios
 1. Em [`js/content.js`](js/content.js), adicione um item em `DESAFIOS` com um `id` novo (ex.: `d9`).
@@ -84,12 +91,13 @@ Se a planilha foi criada com uma versão anterior, use o menu **🔐 CriptoTurma
 
 ## Estrutura
 ```
-index.html           página única (abas: Painel, Aprender, Desafios, Ranking, Turma)
-css/style.css        visual cartoon
-js/config.js         ⚙️ URL da API, nome da turma, meta de blocos
-js/content.js        📚 resumo, cards e desafios (edite aqui)
-js/api.js            comunicação com o Apps Script (e modo demo)
-js/demo.js           dados fictícios do modo demonstração
+index.html           página única (lista de desafios e telas de cada desafio)
+css/style.css        visual
+js/config.js         URL da API e nome da turma
+js/content.js        textos dos desafios (edite aqui)
+js/icons.js          ícones (Lucide)
+js/api.js            comunicação com o Apps Script (e modo demonstração)
+js/demo.js           dados do modo demonstração (pode apagar ao ligar a planilha)
 js/app.js            lógica das telas
 apps-script/Code.gs  servidor (cole no Apps Script da planilha)
 ```
