@@ -27,6 +27,10 @@ const GABARITO_PADRAO = [
   ['cesar-2', 'YVTH', 10, ''],
   ['cesar-3', 'ALFABETO', 15, ''],
   ['cesar-4', 'QUEM TEM A CHAVE ABRE A PORTA', 20, ''],
+  ['polibio-1', 'MATEMATICA', 10, ''],
+  ['polibio-2', '22 43 15 13 24 11', 10, ''],
+  ['polibio-3', 'WEBSITE', 15, ''],
+  ['polibio-4', 'VIVA A GRECIA', 20, ''],
 ];
 
 // ======================== ROTAS ========================

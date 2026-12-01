@@ -340,3 +340,32 @@ input:focus { outline: none; border-color: var(--ink); box-shadow: 0 0 0 4px rgb
   .wh-stats { width: 100%; }
   .wh-stats div { flex: 1; }
 }
+
+/* ============ Ferramentas na cor do mundo ============ */
+.cesar .key-chip:not(.unk) { background: var(--ac-soft); color: var(--ac-ink); }
+
+/* Quadrado de Políbio */
+.pgrid { display: grid; grid-template-columns: 26px repeat(5, minmax(0, 1fr)); gap: 6px; margin: 18px 0 12px; }
+.pg-h { display: grid; place-items: center; font: 600 13px var(--mono); color: var(--muted); border-radius: 8px; transition: background .15s, color .15s; }
+.pg-h.on { background: var(--ac); color: #fff; }
+.pg-cell { aspect-ratio: 1; border: 1px solid transparent; border-radius: 12px; background: var(--ac-soft); color: var(--ac-ink); font: 600 17px var(--mono); display: grid; place-items: center; transition: background .12s, color .12s, transform .1s; padding: 0; }
+.pg-cell.dupla { font-size: 13px; }
+.pg-cell.hl { background: color-mix(in srgb, var(--ac) 22%, #fff); }
+.pg-cell.on { background: var(--ac); color: #fff; }
+.pg-cell:active { transform: scale(.94); }
+.pg-cell:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.pg-info { font-size: 14px; color: var(--ink-2); min-height: 22px; text-align: center; margin-bottom: 16px; }
+.pg-info b { color: var(--ink); }
+.mono { font-family: var(--mono); }
+.scratch { border-top: 1px solid var(--line); padding-top: 14px; display: grid; gap: 8px; }
+.scratch-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.scratch-head > span { font: 600 11px var(--font); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.scratch-btns { display: flex; gap: 6px; align-items: center; }
+.scratch-btns .icon-btn { width: 34px; height: 34px; }
+.scratch-btns .icon-btn .ic { width: 17px; height: 17px; }
+.chip-btn { height: 34px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); font-size: 13px; font-weight: 600; color: var(--ink-2); }
+.chip-btn:hover { background: var(--bg); }
+.scratch-row { display: flex; gap: 12px; align-items: baseline; background: var(--bg); border-radius: 10px; padding: 10px 12px; }
+.s-lab { width: 64px; flex-shrink: 0; font-size: 12px; font-weight: 600; color: var(--muted); }
+.s-val { font-weight: 600; letter-spacing: .06em; word-break: break-word; min-width: 0; }
+.s-val.mono { font-size: 14px; }

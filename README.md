@@ -1,6 +1,6 @@
 # CriptoMundo
 
-Plataforma pedagógica para o 7º ano sobre **criptografia de dados**. Os desafios ficam organizados em **mundos**, cada um com sua cor (por enquanto: Mundo dos Conceitos e Mundo de César); ranking, termômetro de convivência e conteúdos voltarão nas próximas versões.
+Plataforma pedagógica para o 7º ano sobre **criptografia de dados**. Os desafios ficam organizados em **mundos**, cada um com sua cor (por enquanto: Mundo dos Conceitos, Mundo de César e Mundo de Políbio); ranking, termômetro de convivência e conteúdos voltarão nas próximas versões.
 
 - **Site:** HTML/CSS/JS puro, hospedado no **GitHub Pages** (não precisa de build).
 - **Banco de dados:** uma **planilha Google privada** + **Google Apps Script** (funciona como uma pequena API gratuita).
@@ -74,6 +74,7 @@ Os mundos ficam em `MUNDOS` no arquivo `js/content.js` (nome, descrição, ícon
 |---|---|---|---|
 | Conceitos · 01 | **Deslizando** | 12 afirmações de verdadeiro ou falso. O aluno desliza a carta (ou usa ← →). As respostas são corrigidas no servidor e, ao final, aparecem a correção e as explicações. **Só a primeira tentativa vale.** | 2 por acerto (até 24) |
 | César · 01 | **Cifra de César** | 4 etapas que se desbloqueiam em sequência (decifrar, cifrar, chave desconhecida, frase inteira), com um disco de cifra interativo. | 10 + 10 + 15 + 20 |
+| Políbio · 01 | **Quadrado de Políbio** | 4 etapas em sequência (decifrar, cifrar, a casa 52 com V/W e uma frase inteira), com um quadrado 5×5 interativo e um rascunho que mostra letras e números. | 10 + 10 + 15 + 20 |
 
 Na aba **Gabarito**, o Deslizando usa `tipo = vf`: a resposta é a sequência de V/F na ordem das afirmações (`VFVFVFVFVVFV`) e `pontos` vale por acerto.
 

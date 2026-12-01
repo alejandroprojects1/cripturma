@@ -15,7 +15,9 @@
     me: null,
     carregando: true,
     ds: null,                 // estado do Deslizando
-    cs: { sel: null, rot: 0 } // estado da Cifra de César
+    cs: { rot: 0 },           // disco de César
+    sel: {},                  // etapa selecionada em cada desafio
+    rasc: [],                 // rascunho do Quadrado de Políbio
   };
 
   const desafio = id => DESAFIOS.find(d => d.id === id);
@@ -50,7 +52,7 @@
     if (r.pagina === 'mundos') main.innerHTML = viewMundos();
     else if (r.pagina === 'mundo') main.innerHTML = viewMundo(mundo(r.mundo));
     else if (r.id === 'deslizando') main.innerHTML = viewDeslizando();
-    else if (r.id === 'cesar') { main.innerHTML = viewCesar(); ligarCesar(); }
+    else if (desafio(r.id).tipo === 'etapas') { main.innerHTML = viewEtapas(desafio(r.id)); ligarFerramenta(desafio(r.id)); }
     if (r.id === 'deslizando' && state.ds && state.ds.fase === 'jogo') ligarDeck();
   }
 
@@ -374,17 +376,19 @@
     return i < 0 ? d.etapas.length - 1 : i;
   }
 
-  function viewCesar() {
-    const d = desafio('cesar');
+  function viewEtapas(d) {
     const feitos = resolvidos();
     const atual = etapaAtual(d);
-    if (state.cs.sel == null || state.cs.sel > atual) state.cs.sel = atual;
-    const sel = state.cs.sel, e = d.etapas[sel];
+    if (state.sel[d.id] == null || state.sel[d.id] > atual) state.sel[d.id] = atual;
+    const sel = state.sel[d.id], e = d.etapas[sel];
+    const chip = d.ferramenta === 'disco'
+      ? `<span class="key-chip ${e.chave == null ? 'unk' : ''}">${icon('key-round')}${e.chave == null ? 'Chave desconhecida' : 'Chave ' + e.chave}</span>`
+      : `<span class="key-chip">${icon('grid-3x3')}${esc(e.chip || '')}</span>`;
     const feita = feitos.has(e.id);
     const total = d.etapas.filter(x => feitos.has(x.id)).length;
 
     return `<section class="page">${cabecalhoDesafio(d, `<span class="head-chip">${total} / ${d.etapas.length} etapas</span>`)}
-      <div class="cesar">
+      <div class="cesar ${corDe(d)}">
         <div class="stages">
           <ol class="stepper">
             ${d.etapas.map((x, i) => {
@@ -399,7 +403,7 @@
           <article class="panel stage">
             <div class="stage-top">
               <p class="eyebrow">Etapa ${sel + 1} de ${d.etapas.length}</p>
-              <span class="key-chip ${e.chave == null ? 'unk' : ''}">${icon('key-round')}${e.chave == null ? 'Chave desconhecida' : 'Chave ' + e.chave}</span>
+              ${chip}
             </div>
             <h2>${esc(e.titulo)}</h2>
             <p class="stage-txt">${esc(e.enunciado)}</p>
@@ -407,7 +411,7 @@
             ${feita ? `
               <div class="feedback ok">${icon('circle-check')}Etapa concluída. +${e.pontos} pontos.</div>
               ${sel < d.etapas.length - 1 ? `<button class="btn btn-dark" data-etapa="${sel + 1}">Próxima etapa${icon('arrow-right')}</button>`
-                : `<div class="done-all">${icon('trophy')}<div><b>Desafio concluído</b><span>Você completou todas as etapas da Cifra de César.</span></div></div>`}`
+                : `<div class="done-all">${icon('trophy')}<div><b>Desafio concluído</b><span>Você completou todas as etapas de ${esc(d.titulo)}.</span></div></div>`}`
             : state.me ? `
               <form class="answer" data-etapa-form="${e.id}">
                 <input name="resposta" placeholder="Digite sua resposta" autocomplete="off" maxlength="80" required>
@@ -419,6 +423,13 @@
           </article>
         </div>
 
+        ${d.ferramenta === 'disco' ? ferramentaDisco() : ferramentaQuadrado()}
+      </div>
+    </section>`;
+  }
+
+  function ferramentaDisco() {
+    return `
         <aside class="panel wheel-panel">
           <div class="wp-head">
             <h3>Disco de cifra</h3>
@@ -431,9 +442,72 @@
             <button class="icon-btn lg" data-girar="1" aria-label="Aumentar chave">${icon('chevron-right')}</button>
           </div>
           <div class="strip-wrap"><div class="strip-legend"><span>Claro</span><span class="ci">Cifrado</span></div><div class="strip" id="strip"></div></div>
-        </aside>
-      </div>
-    </section>`;
+        </aside>`;
+  }
+
+  // ---------- Quadrado de Políbio ----------
+  const GRADE = 'ABCDEFGHIJKLMNOPQRSTUVXYZ'; // V e W dividem a casa 52
+  const rotulo = l => l === 'V' ? 'V/W' : l;
+  const coord = l => { const i = GRADE.indexOf(l); return `${Math.floor(i / 5) + 1}${i % 5 + 1}`; };
+
+  function ferramentaQuadrado() {
+    const n = [1, 2, 3, 4, 5];
+    return `
+        <aside class="panel wheel-panel">
+          <div class="wp-head">
+            <h3>Quadrado de Políbio</h3>
+            <p>Linha primeiro, coluna depois. Toque nas letras para montar um rascunho.</p>
+          </div>
+          <div class="pgrid" id="pgrid">
+            <span></span>${n.map(c => `<span class="pg-h" data-hc="${c}">${c}</span>`).join('')}
+            ${n.map(r => `<span class="pg-h" data-hr="${r}">${r}</span>${n.map(c => {
+              const l = GRADE[(r - 1) * 5 + (c - 1)];
+              return `<button class="pg-cell ${l === 'V' ? 'dupla' : ''}" data-r="${r}" data-c="${c}" data-l="${l}">${rotulo(l)}</button>`;
+            }).join('')}`).join('')}
+          </div>
+          <div class="pg-info" id="pgInfo">Passe o mouse ou toque em uma letra.</div>
+          <div class="scratch">
+            <div class="scratch-head">
+              <span>Rascunho</span>
+              <div class="scratch-btns">
+                <button class="chip-btn" data-rasc="espaco">Espaço</button>
+                <button class="icon-btn" data-rasc="apagar" aria-label="Apagar última" title="Apagar última">${icon('delete')}</button>
+                <button class="icon-btn" data-rasc="limpar" aria-label="Limpar rascunho" title="Limpar">${icon('eraser')}</button>
+              </div>
+            </div>
+            <div class="scratch-row"><span class="s-lab">Letras</span><span class="s-val" id="rLet"></span></div>
+            <div class="scratch-row"><span class="s-lab">Números</span><span class="s-val mono" id="rNum"></span></div>
+          </div>
+        </aside>`;
+  }
+
+  function atualizarRascunho() {
+    const l = $('#rLet'), n = $('#rNum');
+    if (!l) return;
+    const r = state.rasc;
+    l.textContent = r.length ? r.map(x => x === ' ' ? ' ' : x === 'V' ? '(V/W)' : x).join('') : '—';
+    n.textContent = r.length ? r.map(x => x === ' ' ? '/' : coord(x)).join(' ') : '—';
+  }
+
+  function destacar(cell) {
+    const g = $('#pgrid'); if (!g) return;
+    g.querySelectorAll('.hl, .on').forEach(x => x.classList.remove('hl', 'on'));
+    if (!cell) { $('#pgInfo').textContent = 'Passe o mouse ou toque em uma letra.'; return; }
+    const { r, c, l } = cell.dataset;
+    g.querySelectorAll(`.pg-cell[data-r="${r}"], .pg-cell[data-c="${c}"]`).forEach(x => x.classList.add('hl'));
+    g.querySelector(`[data-hr="${r}"]`).classList.add('on');
+    g.querySelector(`[data-hc="${c}"]`).classList.add('on');
+    cell.classList.add('on');
+    $('#pgInfo').innerHTML = `<b>${rotulo(l)}</b> está na linha <b>${r}</b>, coluna <b>${c}</b> → <b class="mono">${r}${c}</b>`;
+  }
+
+  function ligarFerramenta(d) {
+    if (d.ferramenta === 'disco') return atualizarDisco();
+    atualizarRascunho();
+    const g = $('#pgrid');
+    g.addEventListener('mouseover', e => { const c = e.target.closest('.pg-cell'); if (c) destacar(c); });
+    g.addEventListener('focusin', e => { const c = e.target.closest('.pg-cell'); if (c) destacar(c); });
+    g.addEventListener('mouseleave', () => destacar(null));
   }
 
   function discoSVG() {
@@ -472,7 +546,6 @@
     $('#strip').innerHTML = [...ALFA].map((l, i) => `<span class="pair"><b>${l}</b><i>${ALFA[(i + k) % 26]}</i></span>`).join('');
   }
 
-  function ligarCesar() { atualizarDisco(); }
 
   async function responderEtapa(form) {
     const id = form.dataset.etapaForm;
@@ -489,7 +562,7 @@
         return;
       }
       fb.hidden = false; fb.className = 'feedback erro';
-      fb.innerHTML = `${icon('circle-x')}Ainda não está certo. Confira o disco e tente novamente.`;
+      fb.innerHTML = `${icon('circle-x')}Ainda não está certo. Confira com a ferramenta ao lado e tente novamente.`;
       form.classList.remove('shake'); void form.offsetWidth; form.classList.add('shake');
     } catch (e) {
       fb.hidden = false; fb.className = 'feedback erro'; fb.innerHTML = `${icon('info')}${esc(e.message || 'Sem conexão com o servidor.')}`;
@@ -512,7 +585,7 @@
     const r = await Api.aluno(codigo).catch(() => ({ ok: false, erro: 'Sem conexão com o servidor.' }));
     if (r.ok) {
       state.codigo = codigo; state.me = r; store.set('cripto_codigo', codigo);
-      state.ds = null; state.cs.sel = null;
+      state.ds = null; state.sel = {};
       toast(`Bem-vindo(a), ${r.aluno.nome}`);
       render();
       return true;
@@ -531,17 +604,24 @@
 
   // ================= EVENTOS =================
   document.addEventListener('click', e => {
-    const t = e.target.closest('[data-entrar],[data-sair],[data-fechar],[data-comecar],[data-vf],[data-etapa],[data-girar]');
+    const t = e.target.closest('[data-entrar],[data-sair],[data-fechar],[data-comecar],[data-vf],[data-etapa],[data-girar],.pg-cell,[data-rasc]');
     if (!t) return;
     if (t.hasAttribute('data-entrar')) abrirLogin();
     else if (t.hasAttribute('data-sair')) {
-      state.me = null; state.codigo = null; state.ds = null; state.cs.sel = null; store.del('cripto_codigo');
+      state.me = null; state.codigo = null; state.ds = null; state.sel = {}; store.del('cripto_codigo');
       toast('Você saiu.'); render();
     }
     else if (t.hasAttribute('data-fechar')) t.closest('dialog').close();
     else if (t.hasAttribute('data-comecar')) { state.ds = novoJogo(desafio('deslizando')); render(); }
     else if (t.dataset.vf) responderCarta(t.dataset.vf);
-    else if (t.dataset.etapa != null) { state.cs.sel = +t.dataset.etapa; render(); }
+    else if (t.dataset.etapa != null) { state.sel[rota().id] = +t.dataset.etapa; render(); }
+    else if (t.classList.contains('pg-cell')) { destacar(t); if (state.rasc.length < 40) state.rasc.push(t.dataset.l); atualizarRascunho(); }
+    else if (t.dataset.rasc) {
+      if (t.dataset.rasc === 'limpar') state.rasc = [];
+      else if (t.dataset.rasc === 'apagar') state.rasc.pop();
+      else if (state.rasc.length && state.rasc[state.rasc.length - 1] !== ' ') state.rasc.push(' ');
+      atualizarRascunho();
+    }
     else if (t.dataset.girar) { state.cs.rot += +t.dataset.girar; atualizarDisco(); }
   });
 
