@@ -21,6 +21,12 @@
   };
 
   const desafio = id => DESAFIOS.find(d => d.id === id);
+  const JOGOS = {
+    relampago: { nome: 'Relâmpago de César', tag: 'Arcade · César', cor: 'coral', icone: 'zap', modulo: () => window.JogoCesar,
+      descricao: 'Decifre, cifre e descubra chaves contra o relógio. Combos multiplicam os pontos e cada nível fica mais rápido.' },
+    mensageiro: { nome: 'Mensageiro das Tochas', tag: 'Corrida · Políbio', cor: 'blue', icone: 'flame', modulo: () => window.JogoPolibio,
+      descricao: 'Corra, pule obstáculos e recolha tochas. Em cada torre de sinais, resolva uma pergunta do Quadrado de Políbio.' },
+  };
   const mundo = id => MUNDOS.find(m => m.id === id);
   const desafiosDo = m => DESAFIOS.filter(d => d.mundo === m.id);
   const corDe = d => (mundo(d.mundo) || d).cor;
@@ -43,7 +49,7 @@
     if (a === 'desafio' && desafio(b)) return { pagina: 'desafio', id: b };
     if (a === 'mundo' && mundo(b)) return { pagina: 'mundo', mundo: b };
     if (a === 'jogos') return { pagina: 'jogos' };
-    if (a === 'jogo' && b === 'relampago') return { pagina: 'jogo', jogo: b };
+    if (a === 'jogo' && JOGOS[b]) return { pagina: 'jogo', jogo: b };
     return { pagina: 'mundos' };
   }
 
@@ -54,12 +60,12 @@
       a.dataset.nav === (r.pagina === 'jogos' || r.pagina === 'jogo' ? 'jogos' : 'mundos')));
     const main = $('#app');
     // O jogo não é redesenhado enquanto está aberto (para não interromper a partida)
-    if (r.pagina === 'jogo' && state.jogoAberto) return;
-    if (state.jogoAberto) { JogoCesar.desmontar(); state.jogoAberto = false; }
+    if (r.pagina === 'jogo' && state.jogoAberto === r.jogo) return;
+    if (state.jogoAberto) { JOGOS[state.jogoAberto].modulo().desmontar(); state.jogoAberto = null; }
     if (r.pagina === 'jogos') { main.innerHTML = viewJogos(); return; }
     if (r.pagina === 'jogo') {
       main.innerHTML = `<section class="page narrow"><a class="back" href="#jogos">${icon('arrow-left')}Jogos</a><div id="jogo"></div></section>`;
-      JogoCesar.montar($('#jogo')); state.jogoAberto = true; return;
+      JOGOS[r.jogo].modulo().montar($('#jogo')); state.jogoAberto = r.jogo; return;
     }
     if (r.pagina === 'mundos') main.innerHTML = viewMundos();
     else if (r.pagina === 'mundo') main.innerHTML = viewMundo(mundo(r.mundo));
@@ -178,28 +184,28 @@
 
   // ================= JOGOS =================
   function viewJogos() {
-    const rec = JogoCesar.recorde();
     return `
     <section class="page">
       <header class="page-head">
         <p class="eyebrow">Treino livre · não vale pontos nos mundos</p>
         <h1>Jogos</h1>
-        <p class="lead">Partidas rápidas para treinar a cifra até ela ficar automática. Tente bater o seu recorde.</p>
+        <p class="lead">Partidas rápidas para treinar as cifras até elas ficarem automáticas. Tente bater o seu recorde.</p>
       </header>
       <div class="worlds">
-        <a class="world game coral" href="#jogo/relampago">
-          <span class="world-deco">${icon('zap')}</span>
+        ${Object.entries(JOGOS).map(([id, j]) => `
+        <a class="world game ${j.cor}" href="#jogo/${id}">
+          <span class="world-deco">${icon(j.icone)}</span>
           <div class="world-top">
-            <span class="world-ic">${icon('zap')}</span>
-            <span class="world-tag">Arcade · César</span>
+            <span class="world-ic">${icon(j.icone)}</span>
+            <span class="world-tag">${esc(j.tag)}</span>
           </div>
-          <h2>Relâmpago de César</h2>
-          <p class="world-desc">Decifre, cifre e descubra chaves contra o relógio. Combos multiplicam os pontos e cada nível fica mais rápido.</p>
+          <h2>${esc(j.nome)}</h2>
+          <p class="world-desc">${esc(j.descricao)}</p>
           <div class="world-foot">
-            <div class="world-prog"><span>${icon('trophy')}Recorde: ${rec}</span></div>
+            <div class="world-prog"><span>${icon('trophy')}Recorde: ${j.modulo().recorde()}</span></div>
             <span class="world-cta">Jogar${icon('play')}</span>
           </div>
-        </a>
+        </a>`).join('')}
       </div>
     </section>`;
   }

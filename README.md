@@ -80,6 +80,7 @@ Os mundos ficam em `MUNDOS` no arquivo `js/content.js` (nome, descrição, ícon
 A aba **Jogos** tem partidas de treino livre (não valem pontos nos mundos):
 
 - **Relâmpago de César** — perguntas rápidas contra o relógio: decifrar letras e palavras, cifrar e descobrir a chave. 3 vidas, combo que multiplica os pontos (até ×5) e, a cada 5 acertos, um nível mais rápido e difícil. Ao errar, o jogo mostra a conta certa (ex.: `MAR avança 8 → UIZ`). As alternativas erradas incluem as armadilhas mais comuns, como contar para o lado errado. O recorde fica salvo no navegador. Funciona com toque, mouse ou teclas 1–4. Código em `js/jogo-cesar.js` (a lista de palavras pode ser editada no topo do arquivo).
+- **Mensageiro das Tochas** — corrida com perguntas do Quadrado de Políbio. O mensageiro pula obstáculos (toque, clique, Espaço ou ↑) e recolhe tochas. A cada torre de sinais a corrida pausa e surge uma pergunta interativa: tocar a letra de uma coordenada, escolher o código de uma letra (a armadilha é inverter linha e coluna), decifrar uma palavra, enviar uma palavra tocando as letras na ordem ou decidir se a casa 52 é V ou W. Acertar dá bônus e reacende uma vida; errar mostra a resposta certa e custa uma vida. As perguntas ficam mais variadas a cada torre. Código em `js/jogo-polibio.js`.
 
 Na aba **Gabarito**, o Deslizando usa `tipo = vf`: a resposta é a sequência de V/F na ordem das afirmações (`VFVFVFVFVVFV`) e `pontos` vale por acerto.
 
@@ -108,5 +109,6 @@ js/api.js            comunicação com o Apps Script (e modo demonstração)
 js/demo.js           dados do modo demonstração (pode apagar ao ligar a planilha)
 js/app.js            lógica das telas
 js/jogo-cesar.js     jogo Relâmpago de César
+js/jogo-polibio.js   jogo Mensageiro das Tochas
 apps-script/Code.gs  servidor (cole no Apps Script da planilha)
 ```
