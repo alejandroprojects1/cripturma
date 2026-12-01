@@ -26,7 +26,7 @@ As respostas são conferidas **no servidor**, então não aparecem no código do
 2. Menu **Extensões → Apps Script**. Apague o conteúdo e cole o arquivo [`apps-script/Code.gs`](apps-script/Code.gs). Salve.
 3. No editor, selecione a função **`configurarPlanilha`** e clique em **Executar** (autorize o acesso quando pedir). Ela cria as abas:
    - **Alunos** — `codigo | nome | apelido | avatar`
-   - **Gabarito** — `id | resposta | pontos` (já vem com os 8 desafios)
+   - **Gabarito** — `id | resposta | pontos` (já vem com os 10 desafios)
    - **Respostas** — preenchida sozinha a cada tentativa dos alunos
    - **Convivencia** — `data | aula | nota | blocos | comentario`
 4. Preencha a aba **Alunos** com `nome` (privado), `apelido` (aparece no ranking — ex.: "Ana L.") e um emoji em `avatar` (🦊🐼🐸🐙🦄🐯…).
@@ -66,6 +66,11 @@ Quer outro valor numa aula específica? Preencha a coluna `blocos` (ex.: `-1`) e
 **Progresso coletivo:** cada desafio resolvido por qualquer aluno = 1 bloco verde. Blocos perdidos por convivência saem primeiro dos roxos e depois dos verdes, e aparecem como ✕ vermelhos. A meta (`META_BLOCOS`) fica em `js/config.js`.
 
 **O site atualiza** os dados a cada minuto (com cache de 30 s no servidor). Para forçar: menu **🔐 CriptoTurma → Atualizar site agora**.
+
+## Desafios
+São 10 desafios em dificuldade crescente (Fácil → Lendário): César sem chave, Atbash, Quadrado de Políbio (com a casa 52 compartilhada por V/W), análise de frequência, cifras em duas camadas, mini RSA e uma César com chave crescente.
+
+Se a planilha foi criada com uma versão anterior, use o menu **🔐 CriptoTurma → Atualizar gabarito dos desafios** (as respostas antigas dos alunos continuam na aba Respostas, mas só contam pontos os ids que existirem no gabarito).
 
 ## Criando novos desafios
 1. Em [`js/content.js`](js/content.js), adicione um item em `DESAFIOS` com um `id` novo (ex.: `d9`).

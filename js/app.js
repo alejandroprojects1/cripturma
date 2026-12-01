@@ -78,7 +78,7 @@
 
   function bolhas() {
     const feitos = new Set(state.me ? state.me.resolvidos : []);
-    const tamanhos = [40, 28, 34, 26, 38, 30, 26, 42];
+    const tamanhos = [36, 26, 32, 24, 34, 28, 24, 38, 30, 26];
     return `<div class="bolhas">${DESAFIOS.map((d, i) => `
       <span class="bolha ${feitos.has(d.id) ? 'on' : ''}" style="--s:${tamanhos[i % tamanhos.length]}px" title="${esc(d.titulo)}">${feitos.has(d.id) ? '✓' : ''}</span>`).join('')}</div>`;
   }
@@ -126,8 +126,7 @@
     const me = state.me;
     let html = `<div class="titulo-linha">
       <h1>${me ? `Olá, ${esc(me.aluno.nome)}! ${esc(me.aluno.avatar)}` : 'Painel da Turma'}</h1>
-      <span class="chip">🎓 ${esc(CONFIG.NOME_TURMA)}</span>
-      <span class="chip">🔐 ${esc(CONFIG.TEMA)}</span>
+      <span class="chip">🎓 ${esc(CONFIG.NOME_TURMA)} · ${esc(CONFIG.TEMA)}</span>
       ${pub ? `<span class="chip avatares">${pub.ranking.slice(0, 5).map(r => `<i>${esc(r.avatar)}</i>`).join('')}${pub.ranking.length > 5 ? `<b>+${pub.ranking.length - 5}</b>` : ''}</span>` : ''}
     </div>`;
 
@@ -217,7 +216,7 @@
     <div class="card branco lab">
       <div class="lab-controles">
         <label>Cifra
-          <select id="labCifra"><option value="cesar">César</option><option value="atbash">Atbash</option><option value="inverter">De trás pra frente</option></select></label>
+          <select id="labCifra"><option value="cesar">César</option><option value="atbash">Atbash</option><option value="polibio">Quadrado de Políbio</option><option value="inverter">De trás pra frente</option></select></label>
         <label>Modo
           <select id="labModo"><option value="c">Cifrar 🔒</option><option value="d">Decifrar 🔓</option></select></label>
         <label class="lab-chave">Chave: <b id="labChaveTxt">3</b>
@@ -229,6 +228,16 @@
         <div id="labOut" class="lab-out"></div>
       </div>
       <div id="labAlfa" class="alfabeto"></div>
+    </div>
+
+    <h2 class="secao">🌐 Criptografia moderna: RSA</h2>
+    <div class="card branco rsa">
+      <p class="rsa-intro">${CONTEUDO.rsa.intro}</p>
+      <div class="rsa-passos">${CONTEUDO.rsa.passos.map((p, i) => `
+        <div class="rsa-passo"><span class="rsa-emoji">${p.emoji}</span><span class="rsa-tit">${p.titulo}</span><p>${p.texto}</p></div>
+        ${i < CONTEUDO.rsa.passos.length - 1 ? '<span class="rsa-seta">→</span>' : ''}`).join('')}
+      </div>
+      <p class="rsa-exemplo">💡 ${CONTEUDO.rsa.exemplo}</p>
     </div>
 
     <h2 class="secao">🃏 Cards de conhecimento <small>(toque para virar)</small></h2>
@@ -244,7 +253,7 @@
 
   function viewDesafios() {
     const feitos = new Set(state.me ? state.me.resolvidos : []);
-    const cores = { 'Fácil': 'green', 'Médio': 'yellow', 'Difícil': 'coral' };
+    const cores = { 'Fácil': 'green', 'Médio': 'yellow', 'Difícil': 'coral', 'Lendário': 'purple' };
     return `
     <div class="titulo-linha"><h1>Desafios</h1>
       ${state.me ? `<span class="chip">✅ ${feitos.size} de ${DESAFIOS.length} concluídos</span>` : '<span class="chip">🔑 Entre com seu código para registrar seu progresso</span>'}
@@ -254,7 +263,7 @@
         <span class="d-num">#${i + 1}</span>
         <span class="d-emoji">${d.emoji}</span>
         <b>${esc(d.titulo)}</b>
-        <span class="d-meta"><span class="tag">${d.nivel}</span><span class="tag">⭐ ${d.pontos} pts</span></span>
+        <span class="d-meta"><span class="tag nivel">${d.nivel}</span><span class="tag">${d.pontos} pts</span></span>
         ${feitos.has(d.id) ? '<span class="d-ok">✔ Resolvido</span>' : '<span class="d-ir">Resolver →</span>'}
       </button>`).join('')}
     </div>`;
@@ -350,6 +359,20 @@
 
   // ================= LABORATÓRIO =================
   const ALFA = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+  const GRADE = 'ABCDEFGHIJKLMNOPQRSTUVXYZ'; // V e W dividem a casa 52
+  function polibio(txt, modo) {
+    const t = txt.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
+    if (modo === 'c') {
+      return t.split(/\s+/).filter(Boolean).map(p => [...p].filter(ch => ALFA.includes(ch)).map(ch => {
+        const i = GRADE.indexOf(ch === 'W' ? 'V' : ch);
+        return `${Math.floor(i / 5) + 1}${i % 5 + 1}`;
+      }).join(' ')).join(' / ');
+    }
+    return t.split('/').map(p => (p.match(/[1-5]{2}/g) || []).map(n => {
+      const l = GRADE[(n[0] - 1) * 5 + (n[1] - 1)];
+      return l === 'V' ? '(V/W)' : l;
+    }).join('')).join(' ');
+  }
   function cifrar(txt, tipo, chave, modo) {
     const t = txt.normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase();
     if (tipo === 'inverter') return [...t].reverse().join('');
@@ -366,8 +389,17 @@
       const tipo = $('#labCifra').value, modo = $('#labModo').value, chave = +$('#labChave').value;
       $('#labChaveTxt').textContent = chave;
       $('.lab-chave').style.display = tipo === 'cesar' ? '' : 'none';
-      $('#labModo').parentElement.style.display = tipo === 'cesar' ? '' : 'none';
-      $('#labOut').textContent = cifrar($('#labIn').value, tipo, chave, modo) || '…';
+      $('#labModo').parentElement.style.display = tipo === 'cesar' || tipo === 'polibio' ? '' : 'none';
+      $('#labOut').textContent = (tipo === 'polibio' ? polibio($('#labIn').value, modo) : cifrar($('#labIn').value, tipo, chave, modo)) || '…';
+      if (tipo === 'polibio') {
+        $('#labAlfa').innerHTML = `<div class="grade"><span></span>${[1, 2, 3, 4, 5].map(n => `<span class="g-cab">${n}</span>`).join('')}${
+          [0, 1, 2, 3, 4].map(r => `<span class="g-cab">${r + 1}</span>${[0, 1, 2, 3, 4].map(c => {
+            const l = GRADE[r * 5 + c];
+            return `<span class="g-cel">${l === 'V' ? 'V/W' : l}</span>`;
+          }).join('')}`).join('')}</div>
+          <p class="mini">Linha primeiro, coluna depois: <b>H = 23</b>. Para decifrar, digite os números (ex.: 23 15 31 31 35). Use / para separar palavras.</p>`;
+        return;
+      }
       const cima = ALFA.split('');
       const baixo = cima.map(l => cifrar(l, tipo === 'inverter' ? 'nada' : tipo, chave, 'c'));
       $('#labAlfa').innerHTML = tipo === 'inverter'

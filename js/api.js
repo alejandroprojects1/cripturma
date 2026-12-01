@@ -83,7 +83,7 @@
       const a = this.alunos().find(x => x.codigo === c);
       if (!a) return { ok: false, erro: 'Código inválido.' };
       if (a.resolvidos.includes(desafio)) return { ok: true, correta: true, jaResolvido: true };
-      const correta = hash(normalizar(resposta)) === DEMO.hashes[desafio];
+      const correta = (DEMO.hashes[desafio] || []).includes(hash(normalizar(resposta)));
       const e = extra[c] || { resolvidos: [], erros: 0 };
       if (correta) e.resolvidos.push(desafio); else e.erros++;
       extra[c] = e; this.salvar(extra);

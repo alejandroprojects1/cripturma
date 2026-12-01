@@ -191,7 +191,21 @@ function responder_(codigo, desafio, resposta) {
 }
 
 // ======================== FERRAMENTAS DO PROFESSOR ========================
-/** Rode UMA vez: cria as abas com cabeçalhos e o gabarito dos 8 desafios. */
+// Gabarito dos 10 desafios de js/content.js (várias respostas aceitas: separe com | )
+const GABARITO_PADRAO = [
+  ['d1', 'ENIGMA', 10],
+  ['d2', 'NADA E O QUE PARECE', 10],
+  ['d3', 'MATEMATICA', 15],
+  ['d4', 'WEBSITE', 15],
+  ['d5', '13 23 11 52 15', 15],
+  ['d6', '11|ONZE', 20],
+  ['d7', 'CODIGO SECRETO', 25],
+  ['d8', '13 17|17 13|13 E 17|17 E 13|13 X 17|17 X 13', 25],
+  ['d9', 'SEGURANCA', 25],
+  ['d10', 'PARABENS', 30],
+];
+
+/** Rode UMA vez: cria as abas com cabeçalhos e o gabarito dos desafios. */
 function configurarPlanilha() {
   const ss = SpreadsheetApp.getActive();
   const criar = (nome, cab, linhas) => {
@@ -206,15 +220,21 @@ function configurarPlanilha() {
     ['', 'Ana Luiza Souza', 'Ana L.', '🦊'],
     ['', 'Bruno Santos', 'Bruno S.', '🐼'],
   ]);
-  criar(ABAS.GABARITO, ['id', 'resposta', 'pontos'], [
-    ['d1', 'CASA', 10], ['d2', 'AMOR', 10], ['d3', 'TPM', 10], ['d4', 'CODIGO', 15],
-    ['d5', '5|CINCO', 15], ['d6', 'C', 10], ['d7', 'RESPOSTA SECRETA', 15], ['d8', 'CRIPTOGRAFIA', 20],
-  ]);
+  criar(ABAS.GABARITO, ['id', 'resposta', 'pontos'], GABARITO_PADRAO);
   criar(ABAS.RESPOSTAS, ['data', 'codigo', 'desafio', 'resposta', 'correta']);
   criar(ABAS.CONVIVENCIA, ['data', 'aula', 'nota', 'blocos', 'comentario'], [
     [new Date(), 'Aula 1 · O que é criptografia', 5, '', 'Exemplo — pode apagar'],
   ]);
   gerarCodigos();
+}
+
+/** Substitui a aba Gabarito pelo gabarito padrão (use quando os desafios do site mudarem). */
+function atualizarGabarito() {
+  const sh = SpreadsheetApp.getActive().getSheetByName(ABAS.GABARITO);
+  if (!sh) return configurarPlanilha();
+  sh.getRange(2, 1, Math.max(sh.getLastRow(), 2), 3).clearContent();
+  sh.getRange(2, 1, GABARITO_PADRAO.length, 3).setValues(GABARITO_PADRAO);
+  limparCache();
 }
 
 /** Preenche um código secreto (6 caracteres) para cada aluno que ainda não tem. */
@@ -240,6 +260,7 @@ function onOpen() {
   SpreadsheetApp.getUi().createMenu('🔐 CriptoTurma')
     .addItem('Configurar planilha (1ª vez)', 'configurarPlanilha')
     .addItem('Gerar códigos para novos alunos', 'gerarCodigos')
+    .addItem('Atualizar gabarito dos desafios', 'atualizarGabarito')
     .addItem('Atualizar site agora (limpar cache)', 'limparCache')
     .addToUi();
 }
