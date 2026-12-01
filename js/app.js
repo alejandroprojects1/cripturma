@@ -42,13 +42,25 @@
     const [a, b] = h.split('/');
     if (a === 'desafio' && desafio(b)) return { pagina: 'desafio', id: b };
     if (a === 'mundo' && mundo(b)) return { pagina: 'mundo', mundo: b };
+    if (a === 'jogos') return { pagina: 'jogos' };
+    if (a === 'jogo' && b === 'relampago') return { pagina: 'jogo', jogo: b };
     return { pagina: 'mundos' };
   }
 
   function render() {
     const r = rota();
     renderUser();
+    document.querySelectorAll('[data-nav]').forEach(a => a.classList.toggle('ativo',
+      a.dataset.nav === (r.pagina === 'jogos' || r.pagina === 'jogo' ? 'jogos' : 'mundos')));
     const main = $('#app');
+    // O jogo não é redesenhado enquanto está aberto (para não interromper a partida)
+    if (r.pagina === 'jogo' && state.jogoAberto) return;
+    if (state.jogoAberto) { JogoCesar.desmontar(); state.jogoAberto = false; }
+    if (r.pagina === 'jogos') { main.innerHTML = viewJogos(); return; }
+    if (r.pagina === 'jogo') {
+      main.innerHTML = `<section class="page narrow"><a class="back" href="#jogos">${icon('arrow-left')}Jogos</a><div id="jogo"></div></section>`;
+      JogoCesar.montar($('#jogo')); state.jogoAberto = true; return;
+    }
     if (r.pagina === 'mundos') main.innerHTML = viewMundos();
     else if (r.pagina === 'mundo') main.innerHTML = viewMundo(mundo(r.mundo));
     else if (r.id === 'deslizando') main.innerHTML = viewDeslizando();
@@ -160,6 +172,34 @@
             </div>
           </a>`;
         }).join('')}
+      </div>
+    </section>`;
+  }
+
+  // ================= JOGOS =================
+  function viewJogos() {
+    const rec = JogoCesar.recorde();
+    return `
+    <section class="page">
+      <header class="page-head">
+        <p class="eyebrow">Treino livre · não vale pontos nos mundos</p>
+        <h1>Jogos</h1>
+        <p class="lead">Partidas rápidas para treinar a cifra até ela ficar automática. Tente bater o seu recorde.</p>
+      </header>
+      <div class="worlds">
+        <a class="world game coral" href="#jogo/relampago">
+          <span class="world-deco">${icon('zap')}</span>
+          <div class="world-top">
+            <span class="world-ic">${icon('zap')}</span>
+            <span class="world-tag">Arcade · César</span>
+          </div>
+          <h2>Relâmpago de César</h2>
+          <p class="world-desc">Decifre, cifre e descubra chaves contra o relógio. Combos multiplicam os pontos e cada nível fica mais rápido.</p>
+          <div class="world-foot">
+            <div class="world-prog"><span>${icon('trophy')}Recorde: ${rec}</span></div>
+            <span class="world-cta">Jogar${icon('play')}</span>
+          </div>
+        </a>
       </div>
     </section>`;
   }
